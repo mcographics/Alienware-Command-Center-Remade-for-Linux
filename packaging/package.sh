@@ -24,26 +24,32 @@ install -D -m 0644 "$root/aurora_r6_hwmon.c" "$work/root/usr/share/aurora-r6-dri
 install -D -m 0644 "$root/r6_curve.h" "$work/root/usr/share/aurora-r6-driver/r6_curve.h"
 install -D -m 0644 "$root/r6_policy.h" "$work/root/usr/share/aurora-r6-driver/r6_policy.h"
 install -D -m 0644 "$root/Makefile" "$work/root/usr/share/aurora-r6-driver/Makefile"
-cp -a "$root/backend" "$work/root/usr/share/aurora-r6-driver/backend"
+install -d "$work/root/usr/share/aurora-r6-driver/backend"
+cp -p "$root"/backend/{aurorad.py,bind-driver,install,aurora-r6*.service,aurora-r6.socket} "$work/root/usr/share/aurora-r6-driver/backend/"
 
 version=${PACKAGE_VERSION:-$(sed -n 's/.*VERSION \([0-9][0-9.]*\) LANGUAGES.*/\1/p' "$root/app/CMakeLists.txt")}
 arch=$(uname -m)
 case "$arch" in x86_64) arch=x86_64;; aarch64) arch=aarch64;; *) echo "Unsupported architecture: $arch" >&2; exit 1;; esac
 if [[ ${BUILD_DEB:-auto} != 0 ]] && command -v dpkg-deb >/dev/null; then
+    debarch=$(dpkg --print-architecture)
+    mkdir -p "$work/debian"
+    printf 'Source: aurora-r6-driver\n\nPackage: aurora-r6-driver\nArchitecture: any\n' > "$work/debian/control"
+    deps=$(cd "$work" && dpkg-shlibdeps -O root/usr/bin/aurora-thermal-control)
+    [[ $deps == shlibs:Depends=?* ]]
     pkg="$work/deb"
     cp -a "$work/root/." "$pkg/"
     install -d "$pkg/DEBIAN"
     cat >"$pkg/DEBIAN/control" <<EOF
 Package: aurora-r6-driver
 Version: $version
-Architecture: $arch
+Architecture: $debarch
 Maintainer: Remade for Linux community
-Depends: libc6, libstdc++6, libqt6widgets6, libqt6charts6, libqt6network6, systemd, polkitd
+Depends: ${deps#shlibs:Depends=}, qt6-qpa-plugins
 Description: Community Aurora R6 monitoring and chassis fan controls
  Native Qt 6 dashboard. Aurora R6 fan control requires a separately built
  kernel module and one-time administrator-approved setup.
 EOF
-    dpkg-deb --root-owner-group --build "$pkg" "$out/aurora-r6-driver_${version}_${arch}.deb"
+    dpkg-deb --root-owner-group --build "$pkg" "$out/aurora-r6-driver_${version}_${debarch}.deb"
 fi
 
 if [[ ${BUILD_RPM:-auto} != 0 ]] && command -v rpmbuild >/dev/null; then
@@ -54,7 +60,7 @@ Name:           aurora-r6-driver
 Version:        $version
 Release:        1%{?dist}
 Summary:        Remade for Linux Aurora R6 dashboard
-License:        MIT
+License:        MIT AND GPL-2.0-only
 BuildArch:      $arch
 Requires:       qt6-qtbase qt6-qtcharts systemd polkit
 Source0:        payload.tar.gz

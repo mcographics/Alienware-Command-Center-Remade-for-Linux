@@ -3,10 +3,9 @@ name: Build Linux release packages
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   packages:
@@ -28,12 +27,14 @@ jobs:
         run: PACKAGE_VERSION="${GITHUB_REF_NAME#v}" BUILD_RPM=0 bash packaging/package.sh dist
       - name: Smoke test DEB package
         run: |
-          mkdir /tmp/aurora-deb
-          dpkg-deb --extract dist/*.deb /tmp/aurora-deb
-          set +e
-          QT_QPA_PLATFORM=offscreen timeout 8s /tmp/aurora-deb/usr/bin/aurora-thermal-control
-          status=$?
-          if [ "$status" -ne 124 ]; then echo "DEB application exited early with $status"; exit 1; fi
+          docker run --rm -v "$PWD/dist:/packages:ro" ubuntu:24.04 bash -ec '
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /packages/*.deb
+            cd /tmp
+            runuser -u nobody -- env QT_QPA_PLATFORM=offscreen timeout 30 aurora-thermal-control --snapshot
+            test -s dashboard-preview.png
+            test -s curve-preview.png
+          '
       - uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.os }}
@@ -66,10 +67,9 @@ jobs:
           mv ./*.AppImage "dist/aurora-r6-driver-${GITHUB_REF_NAME#v}-x86_64.AppImage"
       - name: Smoke test AppImage launch
         run: |
-          set +e
-          QT_QPA_PLATFORM=offscreen timeout 8s "dist/aurora-r6-driver-${GITHUB_REF_NAME#v}-x86_64.AppImage"
-          status=$?
-          if [ "$status" -ne 124 ]; then echo "AppImage exited early with $status"; exit 1; fi
+          QT_QPA_PLATFORM=offscreen timeout 30 dist/*.AppImage --snapshot
+          test -s dashboard-preview.png
+          test -s curve-preview.png
       - uses: actions/upload-artifact@v4
         with:
           name: packages-appimage
@@ -87,13 +87,11 @@ jobs:
         run: PACKAGE_VERSION="${GITHUB_REF_NAME#v}" BUILD_DEB=0 bash packaging/package.sh dist
       - name: Smoke test RPM package
         run: |
-          dnf install -y cpio
-          mkdir -p /tmp/aurora-rpm
-          rpm2cpio dist/*.rpm | (cd /tmp/aurora-rpm && cpio -idmu)
-          set +e
-          QT_QPA_PLATFORM=offscreen timeout 8s /tmp/aurora-rpm/usr/bin/aurora-thermal-control
-          status=$?
-          if [ "$status" -ne 124 ]; then echo "RPM application exited early with $status"; exit 1; fi
+          dnf install -y dist/*.rpm
+          rpm -V aurora-r6-driver
+          QT_QPA_PLATFORM=offscreen timeout 30 /usr/bin/aurora-thermal-control --snapshot
+          test -s dashboard-preview.png
+          test -s curve-preview.png
       - uses: actions/upload-artifact@v4
         with:
           name: packages-fedora
@@ -101,6 +99,8 @@ jobs:
           if-no-files-found: error
 
   release:
+    permissions:
+      contents: write
     needs: [packages, rpm, appimage]
     runs-on: ubuntu-24.04
     steps:
@@ -109,6 +109,10 @@ jobs:
           path: dist
           pattern: packages-*
           merge-multiple: true
+      - name: Check all package formats and calculate checksums
+        working-directory: dist
+        run: |
+          sha256sum *.deb *.rpm *.AppImage > SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
