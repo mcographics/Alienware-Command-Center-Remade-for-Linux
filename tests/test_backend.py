@@ -24,10 +24,14 @@ class LightingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 svc.validate("rgb 7 00ffff")
             with patch.object(svc.time, "monotonic", return_value=10):
-                hw.lighting("rgb 7 00ffff")
+                self.assertEqual(hw.lighting("rgb 7 00ffff"), 45)
                 with self.assertRaises(ValueError):
                     hw.lighting("rgb 1 ff0000")
             self.assertEqual(led.read_bytes(), b"7 00ffff\n")
+            with patch.object(svc.time, "monotonic", side_effect=[11, 11.03125, 11.1]):
+                self.assertEqual(hw.lighting("rgb 7 00ffff"), 130)
+                with self.assertRaises(ValueError):
+                    hw.lighting("rgb 7 000000")
             self.assertFalse((hw.dev / "chassis_control").exists())
 
 

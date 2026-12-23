@@ -93,7 +93,7 @@ class Hardware:
         now = time.monotonic()
         if now < getattr(self, "next_light", 0):
             raise ValueError("Wait a moment before changing color again")
-        self.next_light = now + .125
+        self.next_light = now + .040
         payload = (cmd[4:] + "\n").encode("ascii")
         fd = os.open(self.dev / "alienfx", os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:
@@ -104,7 +104,7 @@ class Hardware:
 
         # Leave at least four times the WMI call duration free for cooling.
         finished = time.monotonic()
-        delay = max(125, int((finished - now) * 4000))
+        delay = max(40, int((finished - now) * 4000))
         self.next_light = finished + delay / 1000
         return delay + 5
 

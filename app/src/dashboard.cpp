@@ -20,8 +20,8 @@ QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
     if (!animated(name))
         return base;
     // Keep blink edges distinct and use more steps for a complete hue rotation.
-    const double fastest = name == "Blinking" ? 1200. : name == "Pulsing" ? 1800. :
-                           name == "Breathing" ? 3000. : 6000.;
+    const double fastest = name == "Blinking" ? 1000. : name == "Pulsing" ? 1350. :
+                           name == "Breathing" ? 2100. : 4200.;
     const double period = fastest * std::pow(4., 1. - speed / 100.);
     const double phase = std::fmod(ms / period, 1.);
     if (name == "Spectrum")
@@ -29,7 +29,7 @@ QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
     if (name == "Blinking")
         return phase < .5 ? base : QColor(Qt::black);
     const double wave = .5 + .5 * std::cos(6.283185307179586 * phase);
-    const double level = name == "Pulsing" ? .05 + .95 * wave * wave * wave : wave;
+    const double level = name == "Pulsing" ? .05 + .95 * wave * wave : wave;
     return QColor(qRound(base.red() * level), qRound(base.green() * level),
                   qRound(base.blue() * level));
 }
@@ -513,7 +513,7 @@ void Dashboard::advanceLighting()
         return qRgb(level(c.red()), level(c.green()), level(c.blue()));
     };
     if (!pendingLight && levels(next) == levels(sentColor) && sentMask == lightMask) {
-        lightTimer.start(25);
+        lightTimer.start(10);
         return;
     }
     sendingColor = true;
@@ -538,7 +538,7 @@ void Dashboard::advanceLighting()
                 "Lighting request unconfirmed. Check the Aurora service and driver."));
             return;
         }
-        lightInterval = qMax(130, reply.value("interval_ms").toInt(550));
+        lightInterval = qMax(45, reply.value("interval_ms").toInt(550));
         sentColor = next;
         sentMask = mask;
         if (pendingLight || animated(runningEffect))
