@@ -186,7 +186,7 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
                 redraw({870., 658. + 65 * i, 234, 23});
         }
         if (stopLight->isEnabled() && runningEffect != "Blinking")
-            redraw({93, 602, 122, 260});
+            redraw({40, 580, 224, 286});
         if (ram.value != ram.shown || storage.value != storage.shown)
             redraw({614, 469, 554, 19});
         for (int i = 0; i < 3; i++)
@@ -730,7 +730,21 @@ void Dashboard::paintEvent(QPaintEvent *event)
 
     if (dirty({15, 142, 560, 365})) {
         // Model and detected hardware
-        sprite({29, 145, 259, 355}, {29, 145, 259, 355});
+        if (r6Views.size() == QSize(1024, 526)) {
+            p.save();
+            p.translate(28, 159);
+            p.scale(1.15, 1.15);
+            p.translate(-226, -164);
+            QPainterPath outline;
+            outline.addPolygon(QPolygonF{{226,444},{254,432},{238,420},{235,414},
+                {235,343},{241,195},{245,189},{288,164},{344,167},{382,171},
+                {450,183},{448,415},{433,423},{433,443},{389,442},{372,447},{226,447}});
+            p.setClipPath(outline, Qt::IntersectClip);
+            p.drawPixmap(0, 0, r6Views);
+            p.restore();
+        } else {
+            sprite({29, 145, 259, 355}, {29, 145, 259, 355});
+        }
         text({304, 162, 255, 47}, model, 32, white, true);
         text({305, 207, 250, 32}, QSysInfo::prettyProductName(), 18, ice);
         const QStringList specs{cpuName, gpuName,
@@ -833,27 +847,49 @@ void Dashboard::paintEvent(QPaintEvent *event)
             box({466, 534, 117, 36});
             text({466, 534, 117, 36}, "Stop", 16, white, true, true);
         }
-        sprite({62, 581, 185, 287}, {62, 581, 185, 287});
+        p.save();
         QPainterPath lights;
-        lights.moveTo(108, 613);
-        lights.lineTo(114, 738);
-        lights.lineTo(110, 849);
-        lights.moveTo(201, 610);
-        lights.lineTo(194, 738);
-        lights.lineTo(199, 849);
-        lights.moveTo(114, 738);
-        lights.lineTo(194, 738);
+        if (r6Views.size() == QSize(1024, 526)) {
+            // Coordinates in Dell's two-view R6 canvas.
+            p.translate(44, 588);
+            p.scale(.62, .62);
+            p.translate(-522, -36);
+            QPainterPath outline;
+            outline.addPolygon(QPolygonF{{523,69},{614,40},{656,36},{755,39},
+                {841,88},{854,279},{854,416},{850,423},{830,443},{868,456},
+                {868,461},{773,461},{747,466},{548,461},{553,425},{524,418}});
+            p.setClipPath(outline, Qt::IntersectClip);
+            p.drawPixmap(0, 0, r6Views);
+            lights.moveTo(699, 101);
+            lights.lineTo(753, 235);
+            lights.lineTo(706, 362);
+            lights.moveTo(753, 235);
+            lights.lineTo(842, 248);
+            lights.addEllipse(QRectF(586, 61, 9, 18));
+        } else {
+            sprite({62, 581, 185, 287}, {62, 581, 185, 287});
+            lights.moveTo(108, 613);
+            lights.lineTo(114, 738);
+            lights.lineTo(110, 849);
+            lights.moveTo(201, 610);
+            lights.lineTo(194, 738);
+            lights.lineTo(199, 849);
+            lights.moveTo(114, 738);
+            lights.lineTo(194, 738);
+        }
         QColor preview = chosen;
         if (stopLight->isEnabled())
             preview = runningEffect == "Blinking" && sentColor.isValid() ? sentColor :
                       lightFrame(runningEffect, baseColor, lightSpeed, lightClock.elapsed());
+        p.setBrush(Qt::NoBrush);
         for (int w : {14, 7, 3}) {
             QColor color = preview;
             color.setAlpha(w == 3 ? 255 : 25);
             p.setPen(QPen(color, w));
             p.drawPath(lights);
         }
-        text({214, 702, 96, 28}, "Preview", 15, muted, false, true);
+        p.restore();
+        text({472, 650, 118, 28}, "Preview", 15, muted, false, true);
         box({284, 588, 299, 36});
         text({297, 588, 252, 36},
              !applyLight->isEnabled() ? "AlienFX unavailable"

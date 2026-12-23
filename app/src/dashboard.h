@@ -46,6 +46,7 @@ class Dashboard final : public QWidget
     QStringList profiles;
     bool connected = false;
     QPixmap art, icons;
+    QPixmap r6Views{":/resources/local/aurora-r6.png"};
     QStackedWidget *pages = nullptr;
     int tabIndex = 0;
     QString activeMode;

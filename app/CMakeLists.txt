@@ -23,6 +23,11 @@ target_link_libraries(aurora-thermal-control PRIVATE
 )
 qt_add_resources(aurora-thermal-control "artwork" PREFIX "/" FILES resources/aurora.png resources/neon.qss)
 
+# Optional, user-supplied Dell AWCC Aurora R6 model artwork.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/local/aurora-r6.png")
+    qt_add_resources(aurora-thermal-control "r6model" PREFIX "/" FILES resources/local/aurora-r6.png)
+endif()
+
 option(AURORA_UI_TESTS "Build isolated dashboard smoke test" OFF)
 if(AURORA_UI_TESTS)
     enable_testing()
