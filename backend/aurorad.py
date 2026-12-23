@@ -93,7 +93,7 @@ class Hardware:
         now = time.monotonic()
         if now < getattr(self, "next_light", 0):
             raise ValueError("Wait a moment before changing color again")
-        self.next_light = now + .5
+        self.next_light = now + .125
         payload = (cmd[4:] + "\n").encode("ascii")
         fd = os.open(self.dev / "alienfx", os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:
@@ -101,6 +101,12 @@ class Hardware:
                 raise OSError("Incomplete lighting write")
         finally:
             os.close(fd)
+
+        # Leave at least four times the WMI call duration free for cooling.
+        finished = time.monotonic()
+        delay = max(125, int((finished - now) * 4000))
+        self.next_light = finished + delay / 1000
+        return delay + 5
 
     def snapshot(self):
         raw = read(self.dev / "cooling_snapshot")
@@ -306,8 +312,8 @@ def serve():
                 try:
                     cmd = request(conn, uid)
                     if cmd.startswith("rgb "):
-                        controller.hw.lighting(cmd)
-                        response = {"sent": cmd}
+                        delay = controller.hw.lighting(cmd)
+                        response = {"sent": cmd, "interval_ms": delay}
                     else:
                         if cmd != "status":
                             controller.apply(cmd)

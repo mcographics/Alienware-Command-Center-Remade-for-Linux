@@ -19,18 +19,17 @@ QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
         return Qt::black;
     if (!animated(name))
         return base;
-    // At maximum speed allow at least two hardware updates per blink,
-    // eight per pulse, twelve per breath and 24 per hue rotation.
-    const int steps = name == "Blinking" ? 2 : name == "Pulsing" ? 8 :
-                      name == "Breathing" ? 12 : 24;
-    const double period = steps * 600. * (4. - 3. * speed / 100.);
+    // Keep blink edges distinct and use more steps for a complete hue rotation.
+    const double fastest = name == "Blinking" ? 1200. : name == "Pulsing" ? 1800. :
+                           name == "Breathing" ? 3000. : 6000.;
+    const double period = fastest * std::pow(4., 1. - speed / 100.);
     const double phase = std::fmod(ms / period, 1.);
     if (name == "Spectrum")
         return QColor::fromHsv((qMax(0, base.hue()) + int(360 * phase)) % 360, 255, 255);
     if (name == "Blinking")
         return phase < .5 ? base : QColor(Qt::black);
-    const double level = name == "Pulsing" ? .05 + .95 * std::pow(1. - phase, 3)
-                                          : .5 + .5 * std::cos(6.283185307179586 * phase);
+    const double wave = .5 + .5 * std::cos(6.283185307179586 * phase);
+    const double level = name == "Pulsing" ? .05 + .95 * wave * wave * wave : wave;
     return QColor(qRound(base.red() * level), qRound(base.green() * level),
                   qRound(base.blue() * level));
 }
@@ -160,7 +159,7 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
         double dt = qMin(0.12, frame.restart() / 1000.);
         if (!isVisible() || window()->isMinimized())
             return;
-        double k = 1 - std::exp(-dt * 6);
+        double k = 1 - std::exp(-dt * 11);
         for (int i = 0; i < 3; i++) {
             temp[i].step(k);
             rpm[i].step(k);
@@ -186,13 +185,16 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
             if (pwm[i].value != pwm[i].shown)
                 redraw({870., 658. + 65 * i, 234, 23});
         }
+        if (stopLight->isEnabled() && runningEffect != "Blinking")
+            redraw({93, 602, 122, 260});
         if (ram.value != ram.shown || storage.value != storage.shown)
             redraw({614, 469, 554, 19});
         for (int i = 0; i < 3; i++)
             if (temp[i].value != temp[i].shown)
                 redraw({597. + i * 193, 201, 202, 202});
     });
-    timer->start(40);
+    timer->setTimerType(Qt::PreciseTimer);
+    timer->start(16);
 }
 
 QRectF Dashboard::viewport() const
@@ -542,14 +544,19 @@ void Dashboard::advanceLighting()
     if (sendingColor)
         return;
     lightTimer.stop();
-    const auto elapsed = lastWrite.isValid() ? lastWrite.elapsed() : 550;
-    if (elapsed < 550) {
-        lightTimer.start(int(550 - elapsed));
+    const auto elapsed = lastWrite.isValid() ? lastWrite.elapsed() : lightInterval;
+    if (elapsed < lightInterval) {
+        lightTimer.start(int(lightInterval - elapsed));
         return;
     }
     const QColor next = lightFrame(runningEffect, baseColor, lightSpeed, lightClock.elapsed());
-    if (!pendingLight && next == sentColor && sentMask == lightMask) {
-        lightTimer.start(80);
+    // Match the driver's 0–14 levels per channel to skip duplicate WMI writes.
+    auto levels = [](QColor c) {
+        auto level = [](int v) { return (v * 14 + 127) / 255; };
+        return qRgb(level(c.red()), level(c.green()), level(c.blue()));
+    };
+    if (!pendingLight && levels(next) == levels(sentColor) && sentMask == lightMask) {
+        lightTimer.start(25);
         return;
     }
     sendingColor = true;
@@ -574,10 +581,11 @@ void Dashboard::advanceLighting()
                 "Lighting request unconfirmed. Check the Aurora service and driver."));
             return;
         }
+        lightInterval = qMax(130, reply.value("interval_ms").toInt(550));
         sentColor = next;
         sentMask = mask;
         if (pendingLight || animated(runningEffect))
-            lightTimer.start(550);
+            lightTimer.start(lightInterval);
         else
             QToolTip::showText(QCursor::pos(), "Sent to firmware · Check the chassis lights", this);
         update();
@@ -942,8 +950,12 @@ void Dashboard::paintEvent(QPaintEvent *event)
         lights.lineTo(199, 849);
         lights.moveTo(114, 738);
         lights.lineTo(194, 738);
+        QColor preview = chosen;
+        if (stopLight->isEnabled())
+            preview = runningEffect == "Blinking" && sentColor.isValid() ? sentColor :
+                      lightFrame(runningEffect, baseColor, lightSpeed, lightClock.elapsed());
         for (int w : {14, 7, 3}) {
-            QColor color = stopLight->isEnabled() && sentColor.isValid() ? sentColor : chosen;
+            QColor color = preview;
             color.setAlpha(w == 3 ? 255 : 25);
             p.setPen(QPen(color, w));
             p.drawPath(lights);

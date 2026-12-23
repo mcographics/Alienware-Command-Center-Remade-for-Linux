@@ -187,8 +187,10 @@ int main(int argc, char *argv[])
     auto *home = new Dashboard;
     window.setCentralWidget(home);
     auto available = app.primaryScreen()->availableGeometry().size();
-    auto size = QSize(1671, 941).scaled(available * .92, Qt::KeepAspectRatio);
-    window.resize(size);
+    // Match the reference's content area, leaving room for window decorations.
+    const QSize preferred(1494, 842);
+    window.resize(preferred.scaled(preferred.boundedTo(available - QSize(16, 40)),
+                                   Qt::KeepAspectRatio));
 
     auto *central = new QWidget;
     auto *layout = new QVBoxLayout(central);
@@ -706,7 +708,7 @@ int main(int argc, char *argv[])
                 auto *animation = bars[i]->findChild<QPropertyAnimation *>();
                 if (!animation) {
                     animation = new QPropertyAnimation(bars[i], "value", bars[i]);
-                    animation->setDuration(470);
+                    animation->setDuration(260);
                     animation->setEasingCurve(QEasingCurve::OutCubic);
                 }
                 if (bars[i]->value() < 0)

@@ -59,6 +59,7 @@ class Dashboard final : public QWidget
     QElapsedTimer lightClock, lastWrite;
     QString runningEffect;
     QColor baseColor, sentColor;
+    int lightInterval = 550;
     int lightMask = 7, lightSpeed = 50, sentMask = 0;
     bool pendingLight = false;
     QPushButton *stopLight{};

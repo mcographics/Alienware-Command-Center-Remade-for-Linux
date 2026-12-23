@@ -162,7 +162,7 @@ On Home, choose **Aurora R6 · All zones** or select an individual numbered zone
 
 For an animation, select **Breathing** for a gradual fade, **Pulsing** for a bright beat with a fading tail, **Blinking** for alternating on and off, or **Spectrum** to cycle through hues. Click **Speed**, then **Apply effect**. Speed ranges from 0% (slowest) to 100% (fastest). **Stop** returns the active zones to the base colour.
 
-The dashboard runs one chassis animation at a time and can stay minimized. Closing it ends animation updates and may leave the last colour displayed. Stop the effect first to leave a steady colour. The lighting service accepts up to two updates per second, so faster fades can show visible steps. The chassis illustration reflects the last acknowledged colour during animation.
+The dashboard runs one chassis animation at a time and can stay minimized. Closing it ends animation updates and may leave the last colour displayed. Stop the effect first to leave a steady colour. The updated lighting service allows up to eight colour changes per second and slows down when firmware replies take longer. The dashboard previews the animation continuously. The physical LEDs use 15 brightness levels per channel, so some steps may be visible.
 
 The R6 chassis uses the same WMI driver as cooling. OpenRGB remains optional for other devices.
 
