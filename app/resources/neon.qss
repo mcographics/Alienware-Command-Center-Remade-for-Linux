@@ -1,0 +1,47 @@
+QWidget { color:#e9f6ff; font: 14px "Segoe UI"; }
+QWidget#workspace, QStackedWidget, QScrollArea, QScrollArea > QWidget, QScrollArea > QWidget > QWidget {background:transparent; border:0;}
+QMenu, QDialog, QMessageBox, QAbstractItemView { background:#04121c; color:#e1f6ff; selection-background-color:#06557c; selection-color:white; }
+QMenu { border:1px solid #22617a; padding:6px; }
+QMenu::item { padding:8px 26px 8px 18px; border-radius:5px; }
+QMenu::item:selected { background:#084161; }
+QMenu::item:disabled { color:#6a8ea5; }
+QMenu::separator {height:1px; background:#194358; margin:5px 8px;}
+QToolTip {background:#042132; color:#c9f6ff; padding:6px; border:1px solid #1c5771;}
+QFrame#card {
+    border:1px solid #15536a; border-bottom:2px solid #04b8e5; border-radius:18px;
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #05141c,stop:.65 #020a0f,stop:1 #04202e);
+}
+QLabel {background:transparent; border:0; color:#d6e9f7;}
+QLabel#reading {font:bold 24px "Segoe UI"; color:#57e3ff;}
+QLabel#section {font:bold 20px "Segoe UI"; color:#f2faff;}
+QLabel#live {font:bold 14px "Segoe UI";color:#56e4ff;}
+QLabel#note {font:14px "Segoe UI";color:#a5c6da;}
+QPushButton, QComboBox, QSpinBox, QLineEdit {
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #0c2839,stop:.65 #030f16,stop:1 #061923);
+    color:#e5f5ff; border:1px solid #275871; border-radius:8px;
+    padding:7px 12px; min-height:19px;
+}
+QSpinBox {padding:6px 4px; min-width:36px;}
+QComboBox {padding-right:24px;}
+QPushButton:hover, QComboBox:hover, QSpinBox:focus, QPushButton:focus {border:1px solid #61e5ff; background:#0c3952;}
+QPushButton:checked, QPushButton#primary {
+    color:white; font-weight:bold; border:1px solid #46dfff; border-bottom:2px solid #8df9ff;
+    background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #09628c,stop:.48 #063655,stop:1 #007ba6);
+}
+QPushButton#primary:hover {background:#0074a3;}
+QPushButton:disabled,QPushButton#primary:disabled {background:#081b25; border:1px solid #12364b; color:#698999;}
+QProgressBar {background:#0e2430;border:1px solid #1f495d; border-radius:5px;min-height:9px;max-height:9px;}
+QProgressBar::chunk {border-radius:4px; background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #008ac8,stop:1 #59edff);}
+QTableWidget {border:0;background:#04131c;alternate-background-color:#071d29;gridline-color:#112f3e;selection-background-color:#074566;}
+QTableWidget::item {padding:10px 8px;}
+QHeaderView::section {background:#0a2534;color:#73e4ff;border:0;border-bottom:1px solid #14506b;padding:10px;font-weight:bold;}
+QScrollBar:vertical {background:#03131d; width:9px; margin:0;}
+QScrollBar::handle:vertical {background:#1c657c; border-radius:4px; min-height:32px;}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}
+
+QSlider::groove:horizontal {height:7px; background:#143043; border-radius:3px;}
+QSlider::sub-page:horizontal {background:#24cdf5; border-radius:3px;}
+QSlider::handle:horizontal {background:#7cefff; border:2px solid #008ab8; width:15px; margin:-6px 0; border-radius:9px;}
+QPushButton#step { padding:6px 0px; border-radius:5px; font:bold 15px "Segoe UI"; color:#66ebff; }
+QComboBox::drop-down {border:0; background:transparent; width:22px;}
+QSpinBox::up-button:hover, QSpinBox::down-button:hover {background:#0678a0;}

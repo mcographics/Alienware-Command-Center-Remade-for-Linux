@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Remade for Linux
+GenericName=Aurora R6 Command Center
+Comment=Built for the Community — monitor temperatures and control chassis fans
+Exec=aurora-thermal-control
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+StartupNotify=true

@@ -1,0 +1,98 @@
+"""Isolated tests. No hardware writes or privilege requirements."""
+import os
+from pathlib import Path
+import socket
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from backend import aurorad as svc
+
+
+class Device:
+    def __init__(self):
+        self.mode = "auto"
+        self.package = 50000
+        self.fault = False
+
+    def thermal(self):
+        return self.package, 100000, 49000, 35000
+
+    def snapshot(self):
+        if self.mode == "auto":
+            return "auto", [0, 0], [51, 0], [5310, 350, 0]
+        if self.fault:
+            return "fixed", [0, 0], [0, 0], [5300, 0, 0]
+        return self.mode.split()[0], [224]*2, [255 if self.mode == svc.MAX else 153]*2, [5300, 1100, 1200]
+
+    def write(self, value):
+        if value != "keep":
+            self.mode = value
+
+
+class Backend(unittest.TestCase):
+    def test_input(self):
+        for bad in ["fixed 0", "fixed 59", "max", "keep", "auto\nkeep", "manual 45 0",
+                    "curve 51 52 68 38 42 46", "curve 51 59 68 38 42 47",
+                    "curve 51 59 69 38 42 46", "manual 60 75 45", "auto;id", "fixed 060"]:
+            with self.assertRaises(ValueError):
+                svc.validate(bad)
+        for good in ["manual 45 100", "fixed 60", svc.MAX, svc.DEFAULT, "auto"]:
+            self.assertEqual(svc.validate(good), good)
+
+    def test_peer(self):
+        a,b = socket.socketpair()
+        with a,b:
+            a.sendall(b"fixed 60\n")
+            with self.assertRaises(ValueError):
+                svc.request(b, os.getuid()+1)
+            self.assertEqual(svc.request(b, os.getuid()), "fixed 60")
+            a.sendall(b"fixed 60\nauto\n")
+            with self.assertRaises(ValueError):
+                svc.request(b, os.getuid())
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)/"mode.json"
+        self.hw = Device()
+        self.c = svc.Controller(self.hw,self.path)
+
+    def apply(self, cmd):
+        with patch.object(svc.time,"monotonic",side_effect=[0,7]):
+            self.c.apply(cmd)
+
+    def test_restart_resume(self):
+        self.apply(svc.DEFAULT)
+        self.apply("fixed 60")
+        self.hw.write("auto")
+        with patch.object(svc.time,"monotonic",side_effect=[0,7]), patch.object(svc,"sleep_clock",return_value=1):
+            other = svc.Controller(self.hw,self.path)
+        self.assertEqual(other.status()["mode"], "fixed 60")
+        self.assertEqual(other.status()["curve"], svc.DEFAULT)
+        self.hw.write("auto")
+        with patch.object(svc.time,"monotonic",side_effect=[0,7]), patch.object(svc,"sleep_clock",return_value=15):
+            other.tick()
+        self.assertEqual(other.status()["mode"],"fixed 60")
+
+    def test_emergency(self):
+        self.apply("fixed 60")
+        for temperature, expected in [(91000,svc.MAX),(87000,svc.MAX),(84000,"fixed 60")]:
+            self.hw.package=temperature
+            self.c.tick()
+            self.assertEqual(self.c.status()["effective"],expected)
+        self.hw.fault=True
+        self.c.tick()
+        self.assertEqual(self.hw.mode,"auto")
+        self.assertTrue(self.c.error)
+
+    def test_unconfirmed(self):
+        self.hw.fault=True
+        self.apply(svc.MAX)
+        self.assertTrue(self.c.error)
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.hw.mode,"auto")
+
+
+if __name__=="__main__":
+    unittest.main()

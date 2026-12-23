@@ -1,0 +1,13 @@
+[Unit]
+Description=Remade for Linux chassis control socket
+
+[Socket]
+ListenStream=/run/aurora-r6.sock
+SocketMode=0600
+SocketUser=@OWNER@
+SocketGroup=root
+Backlog=8
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,49 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin
+umask 022
+cd -- "$(dirname -- "$0")"
+owner=${PKEXEC_UID:-${SUDO_UID:-${1:-}}}
+[[ $EUID == 0 && $owner =~ ^[1-9][0-9]*$ && $(id -u "$owner") == "$owner" ]] ||
+    { echo 'Run with pkexec as the intended desktop user' >&2; exit 2; }
+base=/usr/local/libexec/aurora-r6
+module=../aurora_r6_hwmon.ko
+[[ $(modinfo -F vermagic "$module") == "$(uname -r) "* &&
+   $(modinfo -F version "$module") == 0.4.0 &&
+   $(</sys/class/dmi/id/product_name) == 'Alienware Aurora R6' &&
+   $(</sys/class/dmi/id/sys_vendor) == Alienware &&
+   $(</sys/class/dmi/id/board_name) == 07HV66 &&
+   $(</sys/class/dmi/id/bios_version) == 1.0.23 ]]
+if [[ -e /sys/module/aurora_r6_hwmon ]]; then
+    [[ $(</sys/module/aurora_r6_hwmon/srcversion) == "$(modinfo -F srcversion "$module")" ]]
+fi
+if [[ ! -f /etc/aurora-r6.uid ]]; then
+    if getent passwd aurora-r6d || getent group aurora-r6d; then
+        echo 'Refusing to reuse an existing account' >&2; exit 1
+    fi
+else
+    [[ $(</etc/aurora-r6.uid) == "$owner" ]]
+    systemctl stop aurora-r6.socket aurora-r6.service aurora-r6-driver.service
+fi
+install -d -o root -g root -m 0755 "$base"
+install -o root -g root -m 0755 bind-driver "$base/"
+install -o root -g root -m 0644 aurorad.py "$module" "$base/"
+printf '%s\n' "$owner" > /etc/aurora-r6.uid
+echo 'u aurora-r6d - "Aurora chassis service" /nonexistent /usr/sbin/nologin' | systemd-sysusers -
+[[ $(id -u aurora-r6d) != 0 && $(id -gn aurora-r6d) == aurora-r6d ]]
+install -m 0644 aurora-r6*.service /etc/systemd/system/
+sed "s/@OWNER@/$owner/" aurora-r6.socket > /etc/systemd/system/aurora-r6.socket
+if command -v restorecon >/dev/null; then
+    restorecon -RF "$base" /etc/systemd/system/aurora-r6* /etc/aurora-r6.uid
+fi
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/aurora-r6{,-driver}.service /etc/systemd/system/aurora-r6.socket
+if ! systemctl enable --now aurora-r6.socket aurora-r6.service; then
+    journalctl --no-pager -n 25 -u aurora-r6-driver -u aurora-r6
+    systemctl disable --now aurora-r6.socket aurora-r6.service
+    systemctl stop aurora-r6-driver.service
+    exit 1
+fi
+systemctl is-active aurora-r6.service
+stat -c '%a %U %G %n' /run/aurora-r6.sock /sys/bus/wmi/devices/A70591CE-*/chassis_control

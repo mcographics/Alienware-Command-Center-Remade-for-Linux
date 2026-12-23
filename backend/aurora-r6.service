@@ -1,0 +1,43 @@
+[Unit]
+Description=Remade for Linux — Built for the Community — Aurora R6 cooling
+Requires=aurora-r6-driver.service aurora-r6.socket
+After=aurora-r6-driver.service aurora-r6.socket
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+Type=notify
+User=aurora-r6d
+Group=aurora-r6d
+StateDirectory=aurora-r6
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -I -B /usr/local/libexec/aurora-r6/aurorad.py
+Restart=on-failure
+RestartSec=11
+WatchdogSec=25
+TimeoutStopSec=15
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

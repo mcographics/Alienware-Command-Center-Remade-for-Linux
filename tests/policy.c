@@ -1,0 +1,33 @@
+#include <assert.h>
+#include "../r6_policy.h"
+
+int main(void)
+{
+    struct r6_policy p={.mode=R6_MANUAL,.percent={60,75}};
+    assert(r6_target(&p,0,46,36,0)==153);
+    assert(r6_target(&p,1,46,36,0)==191);
+    assert(r6_target(&p,2,46,36,0)<0);
+    p.mode=R6_FIXED;
+    assert(!r6_valid_policy(&p));
+    p.percent[1]=60;
+    assert(r6_target(&p,1,46,36,0)==153);
+    assert(r6_target(&p,0,68,36,0)==255);
+    assert(r6_target(&p,0,46,46,0)==255);
+    assert(r6_target(&p,0,46,45,255)==255);
+    assert(r6_target(&p,0,46,44,255)==153);
+    for(int i=-5;i<110;i++)
+        assert((r6_pwm(i)>0)==(i==45 || i==60 || i==75 || i==100));
+    p=(struct r6_policy){.mode=R6_CURVE,.cpu={51,59,68},.ambient={38,42,46}};
+    assert(r6_target(&p,0,50,36,115)==115);
+    assert(r6_target(&p,0,51,36,115)==153);
+    assert(r6_target(&p,0,50,36,153)==153);
+    assert(r6_target(&p,0,49,36,153)==115);
+    assert(r6_target(&p,0,50,42,115)==191);
+    assert(r6_target(&p,0,75,36,153)<0);
+    assert(r6_target(&p,0,42,0,153)<0);
+    p.cpu[1]=52;
+    assert(!r6_valid_policy(&p));
+    p.cpu[1]=59;
+    p.ambient[2]=47;
+    assert(!r6_valid_policy(&p));
+}

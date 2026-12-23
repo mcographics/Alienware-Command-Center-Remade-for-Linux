@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+((EUID == 0)) || { echo 'Run with local administrator privileges'; exit 1; }
+devs=(/sys/bus/wmi/devices/A70591CE-A997-11DA-B012-B622A1EF5492-*)
+[[ ${#devs[@]} == 1 ]]
+dev=${devs[0]}
+if [[ ! -e $dev/chassis_boost ]]; then
+    if [[ $(basename "$(readlink "$dev/driver")") == aurora-r6-hwmon ]]; then
+        tools/r6-monitor restore
+    fi
+    tools/r6-monitor start
+fi
+[[ $(basename "$(readlink "$dev/driver")") == aurora-r6-hwmon ]]
+[[ $(< /sys/module/aurora_r6_hwmon/version) == 0.4.0 && -w $dev/chassis_boost ]]
+tools/r6-monitor status
+hw=("$dev"/hwmon/hwmon*)
+[[ ${#hw[@]} == 1 && $(<"${hw[0]}/name") == aurora_r6 ]]
+failed=0
+for fan in front top; do
+    if [[ $fan == front ]]; then n=2; else n=3; fi
+    tach="${hw[0]}/fan${n}_input"
+    pwm="${hw[0]}/pwm$n"
+    before=$(cat "$tach")
+    duty=$(cat "$pwm")
+    if ((duty >= 153)); then
+        echo "$fan already at or above 60% duty. Skipping." >&2
+        failed=1
+        continue
+    fi
+    echo "Requesting $fan boost"
+    echo "$fan" > "$dev/chassis_boost"
+    for delay in 6 3; do
+        sleep "$delay"
+        after=$(cat "$tach")
+        actual=$(cat "$pwm")
+        echo "$fan RPM $before -> $after, PWM $duty -> $actual / 255"
+        # Require sustained higher duty and RPM above ordinary tach variation.
+        if ((actual < 150 || after <= before + 50)); then
+            echo "$fan speed increase unconfirmed" >&2
+            failed=1
+        fi
+    done
+done
+tools/r6-monitor status
+exit "$failed"

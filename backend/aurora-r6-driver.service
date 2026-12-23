@@ -1,0 +1,16 @@
+[Unit]
+Description=Aurora R6 chassis driver and narrowly scoped control permissions
+After=systemd-modules-load.service
+Before=aurora-r6.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/aurora-r6/bind-driver
+ExecStop=/usr/local/libexec/aurora-r6/bind-driver revoke
+CapabilityBoundingSet=CAP_SYS_MODULE CAP_CHOWN CAP_FOWNER
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

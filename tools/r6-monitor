@@ -1,0 +1,77 @@
+#!/bin/bash
+# Start monitoring until reboot or restore the stock WMI binding.
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+bus=/sys/bus/wmi
+stock=alienware-wmi-wmax
+ours=aurora-r6-hwmon
+module=aurora_r6_hwmon
+devices=("$bus"/devices/A70591CE-A997-11DA-B012-B622A1EF5492-*)
+fail() { echo "$*" >&2; exit 1; }
+[[ ${#devices[@]} == 1 && -d ${devices[0]} ]] || fail "Expected one R6 WMI device"
+dev=${devices[0]}
+id=${dev##*/}
+owner() { basename "$(readlink "$dev/driver" || echo unbound)"; }
+sample() {
+    local h f n v
+    for h in /sys/class/hwmon/hwmon*; do
+        [[ -r $h/name ]] || continue
+        case $(<"$h/name") in
+            coretemp) f=("$h/temp1_input");;
+            aurora_r6) f=("$h"/temp*_input "$h"/fan*_input "$h"/pwm[123]);;
+            *) continue;;
+        esac
+        for n in "${f[@]}"; do
+            printf '%s %s ' "$(<"$h/name")" "${n##*/}"
+            if ! v=$(cat "$n"); then echo unavailable; continue; fi
+            case ${n##*/} in
+                temp*) if ((v == 0)); then echo 'zero (check sensor)'; else awk -v t="$v" 'BEGIN {printf "%.1f C\n", t/1000}'; fi;;
+                fan*) if ((v == 0)); then echo 'zero (stopped or missing tach signal)'; else echo "$v RPM"; fi;;
+                pwm*) echo "$v/255";;
+            esac
+        done
+    done
+}
+restore() {
+    if [[ $(owner) == "$ours" ]]; then
+        echo "$id" > "$bus/drivers/$ours/unbind" || return 1
+    fi
+    if [[ $(owner) == unbound ]]; then
+        echo "$id" > "$bus/drivers/$stock/bind" || return 1
+    fi
+    [[ $(owner) == "$stock" ]] || return 1
+    if [[ -d /sys/module/$module ]]; then rmmod "$module" || return 1; fi
+    echo "Restored $stock"
+}
+echo "WMI driver: $(owner)"
+case ${1:-status} in
+    status) sample; exit;;
+    start|restore) ((EUID == 0)) || fail "Run with sudo";;
+    *) fail "Usage: $0 [status|start|restore]";;
+esac
+[[ $(<"$dev/driver_override") == "(null)" ]] || fail "Existing driver override"
+if [[ $1 == restore ]]; then restore; exit; fi
+[[ $(owner) == "$stock" && ! -d /sys/module/$module ]] || fail "Expected stock driver only"
+[[ $(modinfo -F version ./$module.ko) == 0.4.0 ]] || fail "Expected R6 module v0.4.0"
+insmod "./$module.ko"
+rollback() {
+    trap - EXIT HUP INT TERM
+    restore || echo 'Restore failed. Reboot to restore the original driver.' >&2
+}
+trap rollback EXIT
+trap 'exit 1' HUP INT TERM
+echo "$id" > "$bus/drivers/$stock/unbind"
+echo "$id" > "$bus/drivers/$ours/bind"
+[[ $(owner) == "$ours" ]] || fail "Binding failed"
+h=("$dev"/hwmon/hwmon*)
+[[ -r ${h[0]}/name && $(<"${h[0]}/name") == aurora_r6 ]] || fail "No R6 hwmon"
+sample
+for kind in temp fan; do
+    valid=0
+    for path in "${h[0]}"/"$kind"*_input; do
+        if value=$(cat "$path") && ((value > 0)); then valid=1; fi
+    done
+    ((valid)) || fail "No positive $kind readings. Check cooling."
+done
+trap - EXIT HUP INT TERM
+echo 'Monitoring active until reboot. Restore with sudo tools/r6-monitor restore'
