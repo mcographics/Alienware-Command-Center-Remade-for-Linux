@@ -15,18 +15,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, fedora-latest]
+        os: [ubuntu-24.04]
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
         shell: bash
         run: |
-          if command -v apt-get >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools dpkg-dev python3
-          else
-            sudo dnf install -y gcc-c++ make cmake qt6-qtbase-devel qt6-qtcharts-devel rpm-build python3
-          fi
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools dpkg-dev python3
       - name: Build native package
         shell: bash
         run: bash packaging/package.sh dist
@@ -34,6 +30,51 @@ jobs:
         with:
           name: packages-${{ matrix.os }}
           path: dist/*
+          if-no-files-found: error
+
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools libfuse2
+      - name: Download AppImage tools
+        run: |
+          curl -fL https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -o /tmp/linuxdeploy
+          curl -fL https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage -o /tmp/linuxdeploy-plugin-qt
+          curl -fL https://github.com/AppImage/AppImageKit/releases/download/13/appimagetool-x86_64.AppImage -o /tmp/appimagetool
+          chmod +x /tmp/linuxdeploy /tmp/linuxdeploy-plugin-qt /tmp/appimagetool
+      - name: Build AppImage
+        run: |
+          mkdir -p dist appimage-root/usr/bin appimage-root/usr/share/applications appimage-root/usr/share/icons/hicolor/512x512/apps
+          cmake -S app -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build --parallel 2
+          DESTDIR="$PWD/appimage-root" cmake --install build
+          cp app/resources/aurora.png appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png
+          sed 's|^Icon=.*|Icon=aurora-r6|' app/resources/remade-for-linux.desktop > appimage-root/usr/share/applications/remade-for-linux.desktop
+          /tmp/linuxdeploy --appdir appimage-root --executable appimage-root/usr/bin/aurora-thermal-control --desktop-file appimage-root/usr/share/applications/remade-for-linux.desktop --icon-file appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png --plugin qt --output appimage
+          mv ./*.AppImage dist/aurora-r6-driver-0.5.0-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  rpm:
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install RPM build tools
+        run: dnf install -y gcc-c++ make cmake qt6-qtbase-devel qt6-qtcharts-devel rpm-build python3 tar gzip
+      - name: Build RPM
+        run: bash packaging/package.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-fedora
+          path: dist/*.rpm
           if-no-files-found: error
 
   release:
