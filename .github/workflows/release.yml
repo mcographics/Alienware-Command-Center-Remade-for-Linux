@@ -52,7 +52,7 @@ jobs:
           cmake -S app -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build --parallel 2
           DESTDIR="$PWD/appimage-root" cmake --install build
-          magick app/resources/aurora.png -gravity west -crop 724x724+0+0 +repage -resize 512x512 appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png
+          convert app/resources/aurora.png -gravity west -crop 724x724+0+0 +repage -resize 512x512 appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png
           sed 's|^Icon=.*|Icon=aurora-r6|' app/resources/remade-for-linux.desktop > appimage-root/usr/share/applications/remade-for-linux.desktop
           /tmp/linuxdeploy --appdir appimage-root --executable appimage-root/usr/bin/aurora-thermal-control --desktop-file appimage-root/usr/share/applications/remade-for-linux.desktop --icon-file appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png --plugin qt --output appimage
           mv ./*.AppImage "dist/aurora-r6-driver-${GITHUB_REF_NAME#v}-x86_64.AppImage"
