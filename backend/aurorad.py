@@ -13,7 +13,7 @@ import time
 
 GUID = "A70591CE-A997-11DA-B012-B622A1EF5492"
 DEFAULT = "curve 51 59 68 38 42 46"
-PWM = {45: 115, 60: 153, 75: 191, 100: 255}
+PWM = {45: 115, 50: 128, 60: 153, 75: 191, 100: 255}
 STATE = Path("/var/lib/aurora-r6/mode.json")
 MAX = "fixed 100"
 

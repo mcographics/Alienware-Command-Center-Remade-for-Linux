@@ -50,8 +50,8 @@ int main(int argc, char **argv)
                        (selected != wanted || !snapshot.startsWith("80=00 81=e0 82=e0 36=ff") ||
                         front < 200 || top < 200)))
             return false;
-        if (wanted == "fixed 60")
-            return snapshot.endsWith("37=99 38=99");
+        if (wanted == "fixed 50")
+            return snapshot.endsWith("37=80 38=80");
         if (wanted == "fixed 100")
             return snapshot.endsWith("37=ff 38=ff");
         return true;
@@ -59,8 +59,8 @@ int main(int argc, char **argv)
     panel.sample(ctrl, hw);
     if (!verify({}))
         return 1;
-    const QStringList names{"60% Duty", "Max Speed", "Auto Curve"};
-    const QStringList expected{"fixed 60", "fixed 100", "curve 51 59 68 38 42 46"};
+    const QStringList names{"50% Duty", "Max Speed", "Auto Curve"};
+    const QStringList expected{"fixed 50", "fixed 100", "curve 51 59 68 38 42 46"};
     for (int i = 0; i < 3; i++) {
         QPushButton *button = nullptr;
         for (auto *b : d.findChildren<QPushButton *>())

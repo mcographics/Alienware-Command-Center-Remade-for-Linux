@@ -88,6 +88,15 @@ class Backend(unittest.TestCase):
         with patch.object(svc.time,"monotonic",side_effect=[0,7]):
             self.c.apply(cmd)
 
+    def test_half_duty(self):
+        svc.validate("fixed 50")
+        self.hw.mode = "fixed 50"
+        self.c.verify("fixed 50", spinup=True)
+        with self.assertRaises(OSError):
+            self.c.verify("fixed 50")
+        with patch.object(self.hw, "snapshot", return_value=("fixed", [224]*2, [128]*2, [5300, 900, 950])):
+            self.c.verify("fixed 50")
+
     def test_restart_resume(self):
         self.apply(svc.DEFAULT)
         self.apply("fixed 60")

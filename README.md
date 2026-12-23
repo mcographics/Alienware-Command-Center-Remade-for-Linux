@@ -12,7 +12,7 @@
 Monitor temperatures, track fan speeds and control the **front intake and top exhaust** of an Alienware Aurora R6 from a native Linux desktop app. A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
 
 > [!IMPORTANT]
-> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. Native AlienFX requires the updated dashboard, service and driver 0.5.0. Native lighting is unavailable in packages through v0.5.6.
+> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. The 50% preset requires the updated dashboard, service and driver 0.5.1. Native lighting is unavailable in packages through v0.5.6.
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
@@ -48,7 +48,7 @@ Most core monitoring and cooling functions have been exercised on the developmen
 | --- | --- | --- |
 | Temperature monitoring | Working | CPU package, firmware CPU and case ambient readings, plus available Linux hardware sensors |
 | Fan telemetry | Working | Live RPM, PWM duty, active mode and cooling history for the available channels |
-| Home presets | Working | Auto Curve, 60% Duty and Max Speed continue after the window closes |
+| Home presets | Working | Auto Curve, 50% Duty and Max Speed continue after the window closes |
 | Manual and fixed control | Working | Separate front and top settings or one linked duty, with firmware handoff |
 | Curve editor | Working | Editable CPU and case thresholds with a stepped response and cooldown margin |
 | System overview | Working | CPU usage, RAM, root filesystem usage, model and BIOS information |
@@ -111,9 +111,9 @@ chmod +x ./aurora-r6-driver-VERSION-x86_64.AppImage
 ./aurora-r6-driver-VERSION-x86_64.AppImage
 ~~~
 
-Package installation does not load a kernel module. For fan control and native lighting, use the matching release source and follow the hardware setup steps below. If upgrading from driver 0.4.0, first follow **Return to stock operation** under Troubleshooting and reboot to unload the older driver. Then build and install driver 0.5.0 for your running kernel.
+Package installation does not load a kernel module. For fan control and native lighting, use the matching release source and follow the hardware setup steps below. If upgrading from driver 0.4.0 or 0.5.0, first follow **Return to stock operation** under Troubleshooting and reboot to unload the older driver. Then build and install driver 0.5.1 for your running kernel.
 
-All three packages include default tower artwork. If you have the original 1024 × 526 Aurora R6 AlienFX two-view PNG, place it at `~/.local/share/aurora-r6-driver/aurora-r6.png` (or under `$XDG_DATA_HOME/aurora-r6-driver/`) and reopen the dashboard to use both official views.
+All three packages include both Dell Aurora R6 chassis views from AlienFX. The original artwork belongs to Dell and is excluded from the MIT license.
 
 ### 1. Build and try the dashboard
 
@@ -175,14 +175,14 @@ The R6 chassis uses the same WMI driver as cooling. The dashboard controls the t
 | Control | Where | Behaviour |
 | --- | --- | --- |
 | Auto Curve | Home | Runs the saved CPU and case temperature curve |
-| 60% Duty | Home | Requests a fixed 60% on both chassis fans |
+| 50% Duty | Home | Requests a fixed 50% on both chassis fans |
 | Max Speed | Home | Requests 100% on both chassis fans, subject to hardware limits |
 | Manual | Thermals | Choose front intake and top exhaust duties independently |
-| Fixed | Thermals | Link both fans at 45%, 60%, 75% or 100% |
+| Fixed | Thermals | Link both fans at 45%, 50%, 60%, 75% or 100% |
 | Curve | Thermals | Edit the three rising thresholds for each sensor |
 | Auto / Restore Auto | Thermals | Release both chassis channels to firmware |
 
-In **Thermals**, choose a mode, edit its settings and press **Apply**. Manual uses the same four duty choices as Fixed. Home presets submit directly. Allow about seven seconds for verification. Check the active mode, duty and RPM after the change. A 100% request means maximum duty, with each fan reaching its own physical speed. Controller rounding can display a 75% request as 74%.
+In **Thermals**, choose a mode, edit its settings and press **Apply**. Manual uses the same five duty choices as Fixed. Home presets submit directly. Allow about seven seconds for verification. Check the active mode, duty and RPM after the change. A 100% request means maximum duty, with each fan reaching its own physical speed. Controller rounding can display a 75% request as 74%.
 
 ![Thermals showing independent front intake and top exhaust duty controls](docs/screenshots/sensors.png)
 

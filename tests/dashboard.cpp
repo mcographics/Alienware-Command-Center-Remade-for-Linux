@@ -74,13 +74,13 @@ int main(int argc, char **argv)
     view.openControl(0);
     check(controls.request() == "auto");
     view.openControl(1);
-    check(controls.request() == "manual 60 60");
+    check(controls.request() == "manual 50 50");
     for (auto *slider : controls.findChildren<QSlider *>())
         if (slider->accessibleName() == "Top exhaust speed")
-            slider->setValue(2);
-    check(controls.request() == "manual 60 75");
+            slider->setValue(3);
+    check(controls.request() == "manual 50 75");
     view.openControl(2);
-    check(controls.request() == "fixed 60");
+    check(controls.request() == "fixed 50");
     view.openControl(3);
     check(controls.request() == "curve 51 59 68 38 42 46");
     for (auto *s : controls.findChildren<QSpinBox *>())
@@ -96,7 +96,7 @@ int main(int argc, char **argv)
     view.serviceStatus("auto", "", true);
     click("Auto Curve");
     check(preset == 0);
-    click("60% Duty");
+    click("50% Duty");
     check(preset == 1);
     click("Max Speed");
     check(preset == 2);

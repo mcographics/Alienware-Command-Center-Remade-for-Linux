@@ -430,7 +430,7 @@ int main(int argc, char *argv[])
     auto *quick = new QPushButton("Fan presets  ▾");
     QObject::connect(quick, &QPushButton::clicked, fanPanel, [fanPanel] {
         QMenu menu(fanPanel);
-        const QStringList labels{"Auto Curve", "60% Duty", "Max Speed"};
+        const QStringList labels{"Auto Curve", "50% Duty", "Max Speed"};
         for (int i = 0; i < 3; i++)
             menu.addAction(labels[i], fanPanel, [fanPanel, i] { fanPanel->preset(i); });
         menu.exec(QCursor::pos());

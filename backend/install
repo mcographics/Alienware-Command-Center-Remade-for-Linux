@@ -10,7 +10,7 @@ owner=${PKEXEC_UID:-${SUDO_UID:-${1:-}}}
 base=/usr/local/libexec/aurora-r6
 module=../aurora_r6_hwmon.ko
 [[ $(modinfo -F vermagic "$module") == "$(uname -r) "* &&
-   $(modinfo -F version "$module") == 0.5.0 &&
+   $(modinfo -F version "$module") == 0.5.1 &&
    $(</sys/class/dmi/id/product_name) == 'Alienware Aurora R6' &&
    $(</sys/class/dmi/id/sys_vendor) == Alienware &&
    $(</sys/class/dmi/id/board_name) == 07HV66 &&

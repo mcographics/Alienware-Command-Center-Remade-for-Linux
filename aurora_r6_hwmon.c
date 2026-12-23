@@ -221,7 +221,7 @@ static int r6_byte(u8 reg, int value)
     if (value >= 0 &&
         !(((reg == 0x81 || reg == 0x82) && (value == 0 || value == 0xe0)) ||
           ((reg == 0x37 || reg == 0x38) &&
-           (value == 115 || value == 153 || value == 191 || value == 255))))
+           (value == 115 || value == 128 || value == 153 || value == 191 || value == 255))))
         return -EINVAL;
     if (ACPI_FAILURE(acpi_evaluate_integer(NULL, "\\_SB.AMW1.RWIO",
                                            &args, &result)) || result > U8_MAX)
@@ -810,7 +810,7 @@ static int r6_probe(struct wmi_device *wdev,
         return PTR_ERR(hwmon);
 
     dev_info(&wdev->dev,
-        "Aurora R6 HWMon v0.5.0 registered\n");
+        "Aurora R6 HWMon v0.5.1 registered\n");
 
     dev_info(&wdev->dev,
         "Chassis boost available on explicit request\n");
@@ -855,4 +855,4 @@ module_exit(r6_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("Alienware Aurora R6 hardware monitoring driver");
-MODULE_VERSION("0.5.0");
+MODULE_VERSION("0.5.1");

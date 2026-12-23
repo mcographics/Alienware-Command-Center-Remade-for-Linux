@@ -107,13 +107,13 @@ FanPanel::FanPanel()
             row->addWidget(caption);
             auto *slider = new QSlider(Qt::Horizontal);
             slider->setAccessibleName(label + " speed");
-            slider->setRange(0, 3);
+            slider->setRange(0, 4);
             slider->setValue(1);
             slider->setPageStep(1);
             row->addWidget(slider, 1);
             duty[j] = new QComboBox;
             duty[j]->setAccessibleName(label + " duty");
-            for (int n : {45, 60, 75, 100})
+            for (int n : {45, 50, 60, 75, 100})
                 duty[j]->addItem(QString::number(n) + "%", n);
             duty[j]->setCurrentIndex(1);
             duty[j]->setMinimumWidth(87);
@@ -256,7 +256,7 @@ void FanPanel::preset(int index)
         return;
     select(index == 0 ? 3 : 2);
     if (index)
-        duty[2]->setCurrentIndex(index == 1 ? 1 : 3);
+        duty[2]->setCurrentIndex(duty[2]->findData(index == 1 ? 50 : 100));
     QString config = request();
     if (config.isEmpty()) {
         message = "Invalid threshold spacing. Edit the curve in Thermals.";

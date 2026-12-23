@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(AuroraThermalControl VERSION 0.6.0 LANGUAGES CXX)
+project(AuroraThermalControl VERSION 0.6.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,12 +21,7 @@ target_link_libraries(aurora-thermal-control PRIVATE
     Qt6::Charts
     Qt6::Network
 )
-qt_add_resources(aurora-thermal-control "artwork" PREFIX "/" FILES resources/aurora.png resources/neon.qss)
-
-# Optional, user-supplied Dell AWCC Aurora R6 model artwork.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/local/aurora-r6.png")
-    qt_add_resources(aurora-thermal-control "r6model" PREFIX "/" FILES resources/local/aurora-r6.png)
-endif()
+qt_add_resources(aurora-thermal-control "artwork" PREFIX "/" FILES resources/aurora-r6.png resources/aurora.png resources/neon.qss)
 
 option(AURORA_UI_TESTS "Build isolated dashboard smoke test" OFF)
 if(AURORA_UI_TESTS)

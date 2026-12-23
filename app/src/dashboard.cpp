@@ -37,7 +37,7 @@ QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
 const QStringList ids{"balanced", "performance", "power-saver"};
 const QStringList titles{"Balanced", "Performance", "Power saver"};
 const QStringList modes{"Auto", "Manual", "Fixed", "Curve"};
-const QStringList labels{"Auto Curve", "60% Duty", "Max Speed"};
+const QStringList labels{"Auto Curve", "50% Duty", "Max Speed"};
 const QStringList paletteColors{"#214dff", "#00dcff", "#04ef70", "#b0ff00",
                                 "#ffb400", "#ff2848", "#f600ef", "#842bff"};
 const QString cpuPath = "/sys/devices/system/cpu/cpu0/cpufreq/";
@@ -948,7 +948,7 @@ void Dashboard::paintEvent(QPaintEvent *event)
         for (int i = 0; i < 3; i++) {
             int x = 674 + i * 158;
             bool active = (i == 0 && selected.startsWith("curve ") && activeMode == "curve") ||
-                          (i == 1 && selected == "fixed 60" && activeMode == "fixed") ||
+                          (i == 1 && selected == "fixed 50" && activeMode == "fixed") ||
                           (i == 2 && selected == "fixed 100" && activeMode == "fixed");
             box({double(x), 584, 151, 43}, active);
             text({double(x), 584, 151, 43}, labels[i], 17,

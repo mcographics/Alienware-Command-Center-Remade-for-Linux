@@ -13,6 +13,7 @@ static inline int r6_pwm(int percent)
 {
     switch (percent) {
     case 45: return 115;
+    case 50: return 128;
     case 60: return 153;
     case 75: return 191;
     case 100: return 255;

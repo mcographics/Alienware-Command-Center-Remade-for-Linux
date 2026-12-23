@@ -9,7 +9,7 @@ The three Home presets are ongoing service requests. The service persists the mo
 | Home action | Driver mode | Requested duty |
 | --- | --- | --- |
 | Auto Curve | curve | 45% base, then 60%, 75%, 100% |
-| 60% Duty | fixed | 60% on both chassis fans |
+| 50% Duty | fixed | 50% on both chassis fans |
 | Max Speed | fixed | 100% on both chassis fans |
 
 Thermals also offers Manual for independent front and top duties and Fixed for a linked duty of 45, 60, 75 or 100 percent. Restore Auto releases control to firmware. This is different from Auto Curve. Changes in the editor are applied only when Apply or a preset is pressed. Current readings remain visible during confirmation. The app reads actual RPM and PWM from hwmon. Firmware rounds duty to integer percentages, so for example the 75% step can display as 74%.
