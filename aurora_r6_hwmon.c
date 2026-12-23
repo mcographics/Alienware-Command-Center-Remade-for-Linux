@@ -521,6 +521,12 @@ static ssize_t chassis_control_store(struct device *dev, struct device_attribute
     else if (sscanf(buf, "fixed %3d %c", &p.percent[0], &extra) == 1) {
         p.mode = R6_FIXED;
         p.percent[1] = p.percent[0];
+    } else if (sscanf(buf, "curve %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %c",
+                      &p.cpu[0], &p.cpu[1], &p.cpu[2], &p.ambient[0], &p.ambient[1],
+                      &p.ambient[2], &p.top_cpu[0], &p.top_cpu[1], &p.top_cpu[2],
+                      &p.top_ambient[0], &p.top_ambient[1], &p.top_ambient[2], &extra) == 12) {
+        p.mode = R6_CURVE;
+        p.split = 1;
     } else if (sscanf(buf, "curve %2d %2d %2d %2d %2d %2d %c",
                       &p.cpu[0], &p.cpu[1], &p.cpu[2], &p.ambient[0],
                       &p.ambient[1], &p.ambient[2], &extra) == 6)
@@ -810,7 +816,7 @@ static int r6_probe(struct wmi_device *wdev,
         return PTR_ERR(hwmon);
 
     dev_info(&wdev->dev,
-        "Aurora R6 HWMon v0.5.1 registered\n");
+        "Aurora R6 HWMon v0.6.0 registered\n");
 
     dev_info(&wdev->dev,
         "Chassis boost available on explicit request\n");
@@ -855,4 +861,4 @@ module_exit(r6_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("Alienware Aurora R6 hardware monitoring driver");
-MODULE_VERSION("0.5.1");
+MODULE_VERSION("0.6.0");

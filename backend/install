@@ -10,7 +10,7 @@ owner=${PKEXEC_UID:-${SUDO_UID:-${1:-}}}
 base=/usr/local/libexec/aurora-r6
 module=../aurora_r6_hwmon.ko
 [[ $(modinfo -F vermagic "$module") == "$(uname -r) "* &&
-   $(modinfo -F version "$module") == 0.5.1 &&
+   $(modinfo -F version "$module") == 0.6.0 &&
    $(</sys/class/dmi/id/product_name) == 'Alienware Aurora R6' &&
    $(</sys/class/dmi/id/sys_vendor) == Alienware &&
    $(</sys/class/dmi/id/board_name) == 07HV66 &&
@@ -28,7 +28,7 @@ else
 fi
 install -d -o root -g root -m 0755 "$base"
 install -o root -g root -m 0755 bind-driver "$base/"
-install -o root -g root -m 0644 aurorad.py "$module" "$base/"
+install -o root -g root -m 0644 gpu.py aurorad.py "$module" "$base/"
 printf '%s\n' "$owner" > /etc/aurora-r6.uid
 echo 'u aurora-r6d - "Aurora chassis service" /nonexistent /usr/sbin/nologin' | systemd-sysusers -
 [[ $(id -u aurora-r6d) != 0 && $(id -gn aurora-r6d) == aurora-r6d ]]

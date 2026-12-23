@@ -18,7 +18,11 @@ class FanPanel final : public QFrame
     QButtonGroup *modes;
     QStackedWidget *editor;
     QComboBox *duty[3];
-    QSpinBox *threshold[2][3];
+    QSpinBox *threshold[5][3];
+    QCheckBox *gpuEnabled;
+    QLabel *gpuStatus;
+    QString curveConfig(bool all = false) const;
+    bool loadCurve(QString, bool preset = false);
     QPushButton *apply, *automatic;
     QLabel *status, *feedback;
     QString selected, message, expected, queued;

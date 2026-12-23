@@ -88,6 +88,22 @@ class Backend(unittest.TestCase):
         with patch.object(svc.time,"monotonic",side_effect=[0,7]):
             self.c.apply(cmd)
 
+    def test_independent_curves(self):
+        from backend import gpu
+        split = svc.DEFAULT + " 40 50 60 30 35 40"
+        svc.validate(split)
+        svc.validate(split + " 55 65 75")
+        for bad in (" 40 50", " 39 65 75", " 55 56 75", " 55 65 76"):
+            with self.assertRaises(ValueError):
+                svc.validate(split + bad)
+        nodes = gpu.parse(b"55 65 75")
+        for t, previous, duty in [(54,0,45),(55,45,60),(65,60,75),(75,75,100),(74,100,100),(73,100,75)]:
+            self.assertEqual(gpu.target(t,nodes,previous), duty)
+        with patch.object(self.hw, "snapshot", return_value=("curve", [224]*2, [115,191], [5300,900,1500])):
+            self.c.verify(split)
+            with self.assertRaises(OSError):
+                self.c.verify(svc.DEFAULT)
+
     def test_half_duty(self):
         svc.validate("fixed 50")
         self.hw.mode = "fixed 50"

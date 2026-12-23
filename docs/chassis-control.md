@@ -12,7 +12,7 @@ The three Home presets are ongoing service requests. The service persists the mo
 | 50% Duty | fixed | 50% on both chassis fans |
 | Max Speed | fixed | 100% on both chassis fans |
 
-Thermals also offers Manual for independent front and top duties and Fixed for a linked duty of 45, 60, 75 or 100 percent. Restore Auto releases control to firmware. This is different from Auto Curve. Changes in the editor are applied only when Apply or a preset is pressed. Current readings remain visible during confirmation. The app reads actual RPM and PWM from hwmon. Firmware rounds duty to integer percentages, so for example the 75% step can display as 74%.
+Thermals also offers Manual for independent front and top duties and Fixed for a linked duty of 45, 50, 60, 75 or 100 percent. Restore Auto releases control to firmware. This is different from Auto Curve. Changes in the editor are applied only when Apply Curve or Home Auto Curve is pressed. The three local preset slots store Front, Top and GPU settings. Loading a slot only updates the editor. Current readings remain visible during confirmation. The app reads actual RPM and PWM from hwmon. Firmware rounds duty to integer percentages, so for example the 75% step can display as 74%.
 
 | Duty | CPU firmware temperature | Case ambient temperature |
 | --- | --- | --- |

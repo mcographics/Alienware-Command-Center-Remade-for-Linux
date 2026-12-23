@@ -22,17 +22,21 @@ def validate(value):
     if value == "auto":
         return value
     if not isinstance(value, str) or not re.fullmatch(
-            r"(manual|fixed|curve)( [1-9][0-9]{1,2}){1,6}", value):
+            r"(manual|fixed|curve)( [1-9][0-9]{1,2}){1,15}", value):
         raise ValueError("Invalid fan command")
     mode, *args = value.split()
     nums = list(map(int, args))
     if mode in ("fixed", "manual"):
         if len(nums) != (1 if mode == "fixed" else 2) or not all(n in PWM for n in nums):
             raise ValueError("Unsupported duty")
-    elif len(nums) != 6 or not (
-            30 <= nums[0] <= nums[1]-2 <= nums[2]-4 <= 64 and
-            20 <= nums[3] <= nums[4]-2 <= nums[5]-4 <= 42):
-        raise ValueError("Invalid curve limits or spacing")
+    else:
+        if len(nums) not in (6, 12, 15):
+            raise ValueError("Invalid curve length")
+        for i in range(0, len(nums), 3):
+            low, high = (40, 75) if i == 12 else ((20, 46) if i % 6 else (30, 68))
+            a, b, c = nums[i:i+3]
+            if not low <= a <= b-2 <= c-4 <= high-4:
+                raise ValueError("Invalid curve limits or spacing")
     return value
 
 
@@ -70,6 +74,7 @@ class Hardware:
     def write(self, command):
         if command != "keep":
             validate(command)
+        command = " ".join(command.split()[:13])
         payload = (command + "\n").encode("ascii")
         fd = os.open(self.control, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:
@@ -181,7 +186,7 @@ class Controller:
         if not all(p in PWM.values() for p in pwm):
             raise OSError("Unsupported duty readback")
         if kind == "curve":
-            if pwm[0] != pwm[1]:
+            if len(args) == 6 and pwm[0] != pwm[1]:
                 raise OSError("Curve duty mismatch")
         else:
             target = [PWM[int(v)] for v in args]
@@ -253,6 +258,19 @@ class Controller:
                         pwm == [255,255] and self.active not in (MAX, "manual 100 100")))
 
 
+def gpu_status(mode):
+    fields = mode.split()
+    request = " ".join(fields[13:]) if len(fields) == 16 else "auto"
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(.45)
+            client.connect("/run/aurora-gpu/control")
+            client.sendall(request.encode())
+            return client.recv(96).decode() or "GPU unavailable"
+    except OSError:
+        return "GPU unavailable"
+
+
 def notify(message):
     address = os.environ.get("NOTIFY_SOCKET")
     if address:
@@ -294,6 +312,7 @@ def serve():
 
     signal.signal(signal.SIGTERM, stop)
     controller = Controller(Hardware())
+    gpu = gpu_status(controller.mode)
     notify("READY=1")
     try:
         deadline = time.monotonic()
@@ -301,6 +320,7 @@ def serve():
             now = time.monotonic()
             if now >= deadline:
                 controller.tick()
+                gpu = gpu_status(controller.mode)
                 notify("WATCHDOG=1")
                 deadline = time.monotonic() + 1
             listener.settimeout(max(.001, deadline-time.monotonic()))
@@ -317,7 +337,9 @@ def serve():
                     else:
                         if cmd != "status":
                             controller.apply(cmd)
+                            gpu = gpu_status(controller.mode)
                         response = controller.status()
+                        response["gpu"] = gpu
                 except (ValueError, OSError) as exc:
                     response = {"error": str(exc)}
                 try:
@@ -326,6 +348,7 @@ def serve():
                 except OSError:
                     pass
     finally:
+        gpu_status('auto')
         controller.release()
 
 

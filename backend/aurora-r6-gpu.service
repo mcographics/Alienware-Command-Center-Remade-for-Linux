@@ -1,0 +1,42 @@
+[Unit]
+Description=Aurora R6 optional NVIDIA fan curve
+StartLimitIntervalSec=60
+StartLimitBurst=3
+PartOf=aurora-r6.service
+ConditionPathExists=/dev/nvidiactl
+
+[Service]
+Group=aurora-r6d
+RuntimeDirectory=aurora-gpu
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=restart
+ExecStart=/usr/bin/python3 -I -B /usr/local/libexec/aurora-r6/gpu.py
+ExecStopPost=/usr/bin/python3 -I -B /usr/local/libexec/aurora-r6/gpu.py reset
+WatchdogSec=6
+TimeoutStopSec=4
+Restart=on-failure
+RestartSec=3
+DevicePolicy=closed
+DeviceAllow=/dev/nvidiactl rw
+DeviceAllow=/dev/nvidia0 rw
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_ADMIN
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @privileged @reboot @swap @raw-io @module @debug
+SystemCallErrorNumber=EPERM
+SystemCallArchitectures=native
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+IPAddressDeny=any
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077

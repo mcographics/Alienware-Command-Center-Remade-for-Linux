@@ -25,7 +25,7 @@ install -D -m 0644 "$root/r6_curve.h" "$work/root/usr/share/aurora-r6-driver/r6_
 install -D -m 0644 "$root/r6_policy.h" "$work/root/usr/share/aurora-r6-driver/r6_policy.h"
 install -D -m 0644 "$root/Makefile" "$work/root/usr/share/aurora-r6-driver/Makefile"
 install -d "$work/root/usr/share/aurora-r6-driver/backend"
-cp -p "$root"/backend/{aurorad.py,bind-driver,install,aurora-r6*.service,aurora-r6.socket} "$work/root/usr/share/aurora-r6-driver/backend/"
+cp -p "$root"/backend/{aurorad.py,gpu.py,bind-driver,install,aurora-r6*.service,aurora-r6.socket} "$work/root/usr/share/aurora-r6-driver/backend/"
 
 version=${PACKAGE_VERSION:-$(sed -n 's/.*VERSION \([0-9][0-9.]*\) LANGUAGES.*/\1/p' "$root/app/CMakeLists.txt")}
 arch=$(uname -m)

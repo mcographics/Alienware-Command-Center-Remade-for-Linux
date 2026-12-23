@@ -67,6 +67,7 @@ int main(int argc, char **argv)
     sensor(zone + "/temp", "N/A");
     check(!VrTemperature::scan(dir.path()).hottest);
     check(!button("Max Speed")->isEnabled());
+    QSettings::setPath(QSettings::NativeFormat,QSettings::UserScope,dir.path());
     FanPanel controls;
     controls.resize(535, 456);
     controls.show();
@@ -83,6 +84,45 @@ int main(int argc, char **argv)
     check(controls.request() == "fixed 50");
     view.openControl(3);
     check(controls.request() == "curve 51 59 68 38 42 46");
+    QApplication::processEvents();
+    QComboBox *fan=nullptr, *slot=nullptr;
+    for (auto *box: controls.findChildren<QComboBox*>()) {
+        if (box->accessibleName()=="Curve fan") fan=box;
+        if (box->accessibleName()=="Curve preset") slot=box;
+    }
+    check(fan && slot && slot->count()==3);
+    auto action=[&](QString label) {
+        for (auto *b:controls.findChildren<QPushButton*>())
+            if (b->text()==label) { b->click(); return; }
+        qFatal("Missing preset button");
+    };
+    fan->setCurrentIndex(1);
+    auto *plot=controls.findChild<QWidget*>("curvePlot");
+    check(plot && plot->isVisible());
+    QPoint start(43+qRound((plot->width()-64)*36./65),plot->height()-23-qRound((plot->height()-36)*15./55));
+    QTest::mousePress(plot,Qt::LeftButton,Qt::NoModifier,start);
+    QTest::mouseMove(plot,start-QPoint(30,0));
+    QTest::mouseRelease(plot,Qt::LeftButton,Qt::NoModifier,start-QPoint(30,0));
+    check(controls.request().count(' ')==12);
+    fan->setCurrentIndex(2);
+    auto *gpu=controls.findChild<QCheckBox*>();
+    gpu->setChecked(true);
+    QStringList saved;
+    for (int i=0;i<3;++i) {
+        slot->setCurrentIndex(i);
+        for (auto *s:controls.findChildren<QSpinBox*>())
+            if (s->accessibleName()=="GPU step 1") s->setValue(51+i);
+        saved<<controls.request();
+        check(saved.last().count(' ')==15);
+        action("Save");
+    }
+    check(saved[0]!=saved[1] && saved[1]!=saved[2]);
+    for (int i=0;i<3;++i) {
+        slot->setCurrentIndex(i);
+        action("Load");
+        check(controls.request()==saved[i]);
+    }
+    fan->setCurrentIndex(0);
     for (auto *s : controls.findChildren<QSpinBox *>())
         if (s->accessibleName() == "CPU step 2")
             s->setValue(51);

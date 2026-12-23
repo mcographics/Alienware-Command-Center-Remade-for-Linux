@@ -36,6 +36,15 @@ int main(void)
         assert(r6_target(&p,j,45,42,153)==191);
         assert(r6_target(&p,j,45,46,191)==255);
     }
+    p.split=1;
+    p.top_cpu[0]=40; p.top_cpu[1]=45; p.top_cpu[2]=55;
+    p.top_ambient[0]=30; p.top_ambient[1]=35; p.top_ambient[2]=40;
+    assert(r6_target(&p,0,45,35,115)==115);
+    assert(r6_target(&p,1,45,35,115)==191);
+    assert(r6_target(&p,1,45,40,115)==255);
+    p.top_cpu[1]=41;
+    assert(!r6_valid_policy(&p));
+    p.split=0;
     p.cpu[1]=52;
     assert(!r6_valid_policy(&p));
     p.cpu[1]=59;
