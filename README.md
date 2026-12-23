@@ -2,6 +2,8 @@
 
 ### Remade for Linux — Built for the Community
 
+![Alienware Command Center Remade for Linux banner](docs/banner.png)
+
 [![Platform Linux](https://img.shields.io/badge/platform-Linux-1676a3)](#hardware-compatibility)
 [![Qt 6](https://img.shields.io/badge/Qt-6-238636)](app/CMakeLists.txt)
 [![Verified on Aurora R6](https://img.shields.io/badge/tested_on-Aurora_R6-006e90)](#hardware-compatibility)
