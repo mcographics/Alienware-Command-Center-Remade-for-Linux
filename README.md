@@ -5,7 +5,7 @@
 [![Platform Linux](https://img.shields.io/badge/platform-Linux-1676a3)](#hardware-compatibility)
 [![Qt 6](https://img.shields.io/badge/Qt-6-238636)](app/CMakeLists.txt)
 [![Verified on Aurora R6](https://img.shields.io/badge/tested_on-Aurora_R6-006e90)](#hardware-compatibility)
-[![GitHub issues](https://img.shields.io/github/issues/mcographics/aurora-r6-driver)](https://github.com/mcographics/aurora-r6-driver/issues)
+[![GitHub issues](https://img.shields.io/github/issues/mcographics/Alienware-Command-Center-Remade-for-Linux)](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/issues)
 
 Monitor temperatures, track fan speeds and control the **front intake and top exhaust** of an Alienware Aurora R6 from a native Linux desktop app. A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
 
@@ -98,7 +98,7 @@ Install these dependencies through your distribution. Package names vary. The pr
 Run the commands in Bash as your regular desktop user. Keep the same project directory for subsequent steps.
 
 ```bash
-git clone https://github.com/mcographics/aurora-r6-driver.git
+git clone https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux.git
 cd aurora-r6-driver
 cmake -S app -B app/build -DCMAKE_BUILD_TYPE=Release
 cmake --build app/build -j 2
@@ -254,7 +254,7 @@ The separate [live preset procedure](docs/chassis-control.md#validation) changes
 
 ## Contributing
 
-[Report a bug or suggest a feature](https://github.com/mcographics/aurora-r6-driver/issues/new) or [open a pull request](https://github.com/mcographics/aurora-r6-driver/pulls). Developers, Linux enthusiasts and Alienware owners can all help.
+[Report a bug or suggest a feature](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/issues/new) or [open a pull request](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/pulls). Developers, Linux enthusiasts and Alienware owners can all help.
 
 For a hardware report, include the model, board, BIOS version, Linux distribution, kernel version, selected mode, expected behaviour and observed temperatures, duty and RPM. Redact service tags, serial numbers, usernames and private paths from logs and screenshots.
 
