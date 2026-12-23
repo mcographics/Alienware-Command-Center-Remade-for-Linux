@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 #include <linux/module.h>
+#include <linux/hex.h>
 #include "r6_curve.h"
 #include "r6_policy.h"
 #include <linux/workqueue.h>
@@ -579,7 +580,49 @@ static int r6_resume(struct device *dev)
 static DEFINE_SIMPLE_DEV_PM_OPS(r6_pm, r6_suspend, r6_resume);
 
 
+/* R6 BIOS 1.0.23 WMAX(4): LE zone mask, BGR, volatile state.
+ * Firmware reads DWORDs up through offset 7. Zero-pad those reads.
+ * A zero result acknowledges dispatch only. No LED readback exists here.
+ */
+static ssize_t alienfx_store(struct device *dev, struct device_attribute *attr,
+                             const char *buf, size_t count)
+{
+    struct r6_data *d = dev_get_drvdata(dev);
+    u8 rgb[3], args[12] = {};
+    struct acpi_buffer input = { sizeof(args), args };
+    struct acpi_buffer output = { ACPI_ALLOCATE_BUFFER, NULL };
+    union acpi_object *result;
+    acpi_status status;
+    int ret = -EBUSY;
+
+    if (count != 9 || buf[1] != ' ' || buf[8] != '\n' ||
+        (buf[0] != '1' && buf[0] != '2' && buf[0] != '4' && buf[0] != '7') ||
+        hex2bin(rgb, buf + 2, 3))
+        return -EINVAL;
+
+    args[0] = buf[0] - '0';
+    args[4] = DIV_ROUND_CLOSEST(rgb[2] * 14, 255);
+    args[5] = DIV_ROUND_CLOSEST(rgb[1] * 14, 255);
+    args[6] = DIV_ROUND_CLOSEST(rgb[0] * 14, 255);
+    args[7] = 0xff; /* SAVF = 0, do not write CMOS */
+
+    mutex_lock(&d->lock);
+    if (!d->testing && !d->suspended && !d->fault) {
+        status = wmidev_evaluate_method(d->wdev, 0, 4, &input, &output);
+        result = output.pointer;
+        ret = ACPI_SUCCESS(status) && result && result->type == ACPI_TYPE_INTEGER &&
+              !result->integer.value ? 0 : -EIO;
+        kfree(result);
+    }
+    mutex_unlock(&d->lock);
+    if (ret)
+        return ret;
+    return count;
+}
+static DEVICE_ATTR_WO(alienfx);
+
 static struct attribute *boost_attrs[] = {
+    &dev_attr_alienfx.attr,
     &dev_attr_chassis_control.attr,
     &dev_attr_chassis_test.attr, &dev_attr_chassis_boost.attr, &dev_attr_cooling_snapshot.attr, NULL
 };
@@ -767,7 +810,7 @@ static int r6_probe(struct wmi_device *wdev,
         return PTR_ERR(hwmon);
 
     dev_info(&wdev->dev,
-        "Aurora R6 HWMon v0.4.0 registered\n");
+        "Aurora R6 HWMon v0.5.0 registered\n");
 
     dev_info(&wdev->dev,
         "Chassis boost available on explicit request\n");
@@ -812,4 +855,4 @@ module_exit(r6_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("Alienware Aurora R6 hardware monitoring driver");
-MODULE_VERSION("0.4.0");
+MODULE_VERSION("0.5.0");

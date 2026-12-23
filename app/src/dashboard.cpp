@@ -1,5 +1,6 @@
 #include "dashboard.h"
 #include <cmath>
+#include <QLocalSocket>
 
 QString readValue(const QString &);
 QString runCommand(const QString &, const QStringList &);
@@ -86,7 +87,7 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
         });
         presetButtons[i]->setEnabled(false);
     }
-    hit({284, 588, 299, 36}, "Select an OpenRGB device", [this] { lighting(); });
+    hit({284, 588, 299, 36}, "Select a lighting device or chassis zone", [this] { lighting(); });
     picker =
         hit({330, 629, 134, 134}, "Drag to change hue or saturation. Enter opens the color dialog.",
             [this] { colorPicker(); });
@@ -245,6 +246,10 @@ void Dashboard::sample(const QString &base)
     connected = !base.isEmpty();
     driver = readValue("/sys/module/aurora_r6_hwmon/version");
     auto ctrl = controller();
+    bool available = !ctrl.isEmpty() && QFileInfo::exists(ctrl + "/alienfx");
+    if (available && !nativeAvailable && rgbDevice.isEmpty())
+        selectChassis();
+    nativeAvailable = available;
     QString snap = ctrl.isEmpty() ? QString() : readValue(ctrl + "/cooling_snapshot");
     mode = snap.contains("81=00 82=00")   ? "Firmware auto"
            : snap.contains("81=e0 82=e0") ? "Manual duty"
@@ -395,7 +400,7 @@ void Dashboard::info()
                 "ambient sensor. "
                 "Fan bars show measured PWM duty. A zero RPM reading can also indicate a missing "
                 "tachometer signal. "
-                "Lighting colors are previews until sent to a detected OpenRGB device.")
+                "Lighting colors are previews until sent to the R6 chassis or an OpenRGB device.")
             .arg(model, QSysInfo::prettyProductName(), QSysInfo::kernelVersion(), bios,
                  driver.isEmpty() ? "unavailable" : driver,
                  profile.isEmpty() ? "unavailable" : profile, mode));
@@ -440,6 +445,7 @@ void Dashboard::discover()
 {
     if (rgbJob->state() != QProcess::NotRunning)
         return;
+    nativeSelected = false;
     devices.clear();
     zones.clear();
     zone = -1;
@@ -461,9 +467,55 @@ void Dashboard::discover()
             lighting();
     });
 }
+void Dashboard::selectChassis()
+{
+    nativeSelected = true;
+    rgbDevice = "Aurora R6 · All zones";
+    zones = {"Zone 1", "Zone 2", "Zone 3"};
+    zone = -1;
+    effect = "Static";
+    effects = {"Static", "Off"};
+    update();
+}
+
+void Dashboard::sendChassisColor()
+{
+    if (sendingColor)
+        return;
+    sendingColor = true;
+    auto *socket = new QLocalSocket(this);
+    const QString cmd = QString("rgb %1 %2").arg(zone < 0 ? 7 : 1 << zone)
+                            .arg(effect == "Off" ? QString("000000") : chosen.name().mid(1));
+    auto finish = [this, socket, cmd](QJsonObject reply) {
+        if (socket->property("done").toBool())
+            return;
+        socket->setProperty("done", true);
+        socket->abort();
+        socket->deleteLater();
+        sendingColor = false;
+        if (reply.value("sent").toString() == cmd)
+            QToolTip::showText(QCursor::pos(), "Sent to firmware · Check the chassis lights", this);
+        else
+            QMessageBox::warning(this, "AlienFX", reply.value("error").toString(
+                "Lighting request unconfirmed. Check the Aurora service and driver."));
+    };
+    connect(socket, &QLocalSocket::connected, this, [socket, cmd] {
+        socket->write(cmd.toLatin1() + "\n");
+    });
+    connect(socket, &QLocalSocket::readyRead, this, [socket, finish] {
+        if (socket->canReadLine())
+            finish(QJsonDocument::fromJson(socket->readLine()).object());
+    });
+    connect(socket, &QLocalSocket::errorOccurred, this, [finish] { finish({}); });
+    QTimer::singleShot(12000, socket, [finish] { finish({}); });
+    socket->connectToServer("/run/aurora-r6.sock");
+}
+
 void Dashboard::lighting()
 {
     QMenu menu(this);
+    if (nativeAvailable)
+        menu.addAction("Aurora R6 chassis", this, &Dashboard::selectChassis);
     if (!rgbDevice.isEmpty()) {
         menu.addAction("All zones", this, [this] {
             zone = -1;
@@ -478,6 +530,7 @@ void Dashboard::lighting()
     }
     for (auto name : devices) {
         menu.addAction(name, this, [this, name] {
+            nativeSelected = false;
             rgbDevice = name;
             effect = "Direct";
             effects = {"Direct"};
@@ -521,6 +574,10 @@ void Dashboard::chooseEffect()
 }
 void Dashboard::applyRGB()
 {
+    if (nativeSelected) {
+        sendChassisColor();
+        return;
+    }
     if (rgbDevice.isEmpty()) {
         discover();
         return;

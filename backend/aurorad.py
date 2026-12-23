@@ -87,6 +87,21 @@ class Hardware:
             raise OSError("Temperature outside driver operating envelope")
         return package, critical, cpu, case
 
+    def lighting(self, cmd):
+        if not re.fullmatch(r"rgb [1247] [0-9a-fA-F]{6}", cmd):
+            raise ValueError("Invalid lighting request")
+        now = time.monotonic()
+        if now < getattr(self, "next_light", 0):
+            raise ValueError("Wait a moment before changing color again")
+        self.next_light = now + .5
+        payload = (cmd[4:] + "\n").encode("ascii")
+        fd = os.open(self.dev / "alienfx", os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            if os.write(fd, payload) != len(payload):
+                raise OSError("Incomplete lighting write")
+        finally:
+            os.close(fd)
+
     def snapshot(self):
         raw = read(self.dev / "cooling_snapshot")
         if not re.fullmatch(r"80=00 81=.. 82=.. 36=ff 37=.. 38=..", raw):
@@ -256,7 +271,7 @@ def request(conn, uid):
     if len(data) > 64 or not data.endswith(b"\n"):
         raise ValueError("Invalid request framing")
     cmd = data[:-1].decode("ascii")
-    return cmd if cmd == "status" else validate(cmd)
+    return cmd if cmd == "status" or cmd.startswith("rgb ") else validate(cmd)
 
 
 def serve():
@@ -290,9 +305,13 @@ def serve():
             with conn:
                 try:
                     cmd = request(conn, uid)
-                    if cmd != "status":
-                        controller.apply(cmd)
-                    response = controller.status()
+                    if cmd.startswith("rgb "):
+                        controller.hw.lighting(cmd)
+                        response = {"sent": cmd}
+                    else:
+                        if cmd != "status":
+                            controller.apply(cmd)
+                        response = controller.status()
                 except (ValueError, OSError) as exc:
                     response = {"error": str(exc)}
                 try:

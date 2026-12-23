@@ -12,7 +12,7 @@
 Monitor temperatures, track fan speeds and control the **front intake and top exhaust** of an Alienware Aurora R6 from a native Linux desktop app. A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
 
 > [!IMPORTANT]
-> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. **AlienFX colour switching remains unresolved.**
+> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. Native AlienFX requires the updated dashboard, service and driver 0.5.0. Packages through v0.5.6 use OpenRGB only.
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
@@ -54,7 +54,7 @@ Most core monitoring and cooling functions have been exercised on the developmen
 | System overview | Working | CPU usage, RAM, root filesystem usage, model and BIOS information |
 | GPU monitoring | Partial | NVIDIA telemetry via `nvidia-smi`, including temperature, utilisation, fan speed, memory and power where reported |
 | Performance profiles | Partial | Lists and requests profiles exposed by `powerprofilesctl` on the host |
-| AlienFX lighting | Experimental | Colour previews, device discovery and OpenRGB requests are implemented. Hardware colour changes are failing on the development R6 |
+| AlienFX lighting | Experimental | Native static cyan confirmed on all visible R6 zones. Individual zone mapping and Off await independent verification |
 | Recovery across sleep and failures | Experimental | Driver watchdog and service recovery are implemented. Physical suspend, resume and reboot still need broader validation |
 | Additional Alienware models and distribution packages | Planned | Hardware-specific validation and packaging work remain |
 
@@ -156,6 +156,12 @@ systemctl is-active aurora-r6-driver.service aurora-r6.socket aurora-r6.service
 
 Check that all three units report `active`. You can also launch **Remade for Linux** from the applications menu. Confirm that temperatures and RPM are updating before applying a preset. Always run the dashboard as your regular user.
 
+### Chassis lighting
+
+On Home, choose **Aurora R6 · All zones** or select an individual numbered zone. Choose **Static**, pick a colour and click **Apply color**. **Off** sends black. The firmware uses 15 levels per channel, so nearby colours can look identical. Changes are temporary and may reset after sleep or reboot. The preview shows the requested colour. The firmware acknowledges delivery without reporting the actual LED colour.
+
+The R6 chassis uses the same WMI driver as cooling. OpenRGB remains optional for other devices.
+
 ## Fan controls and configuration
 
 **Auto Curve** runs the project’s temperature policy. **Restore Auto** returns both chassis fans to the machine’s firmware. Use Restore Auto whenever you want to stop software control.
@@ -210,7 +216,7 @@ A recovery attempt can fail. If the app reports unconfirmed control, inspect tem
 | [Kernel driver](aurora_r6_hwmon.c) and [control policy](r6_policy.h) | Expose WMI readings through Linux hwmon, apply chassis duties, enforce thermal limits and handle loss of service |
 | [System setup](backend/install) | Installs the module and backend under `/usr/local/libexec/aurora-r6`, registers systemd units and configures the authorised desktop UID |
 
-**Why fan buttons don’t ask for a password.** Polkit authorises setup. At startup a privileged helper checks the hardware and grants the dedicated `aurora-r6d` account write access to the driver's `chassis_control` attribute. The [running service](backend/aurora-r6.service) has no Linux capabilities. The graphical app never needs root privileges.
+**Why fan buttons don’t ask for a password.** Polkit authorises setup. At startup a privileged helper checks the hardware and grants the dedicated `aurora-r6d` account write access to the driver’s `chassis_control` and `alienfx` attributes. The [running service](backend/aurora-r6.service) has no Linux capabilities. The graphical app never needs root privileges.
 
 Systemd creates `/run/aurora-r6.sock` with mode `0600` for the configured desktop UID. The service independently verifies the peer UID using `SO_PEERCRED` and accepts only bounded, validated requests. The UI cannot supply arbitrary commands, paths or register writes. The installer stores the UID in `/etc/aurora-r6.uid`. It stores no passwords and makes no changes to sudoers.
 
@@ -233,7 +239,7 @@ stat -c '%a %u %n' /run/aurora-r6.sock
 | Preset fails or falls back to Auto | Read the journal for sensor, duty, RPM or mode mismatches. Avoid competing controllers and legacy boost tools. Verify firmware control before retrying. |
 | Top fan reads zero | Firmware Auto can stop the top fan. A stationary fan during sustained software control warrants investigation. |
 | GPU or profile information missing | Check `nvidia-smi` or `powerprofilesctl list` as your desktop user. Availability depends on the installed driver and provider. |
-| Lighting preview changes but LEDs do not | This is a known issue. `openrgb --list-devices` can help diagnose detection. A completed CLI request does not confirm a physical colour change. |
+| Lighting preview changes but LEDs do not | Check the selected device and zone and confirm the updated module and service are active. For external devices, check `openrgb --list-devices`. |
 | SELinux denies access | The installer runs `restorecon` when available. Review audit denials and labels with your distribution’s tools. Keep enforcement enabled. Enforcing SELinux has yet to be verified. |
 
 **Kernel updates.** The module is specific to the running kernel. After booting a new kernel, install matching development files, rebuild the module and repeat the authorised setup. Automatic module rebuilding is planned work. The installer rejects a mismatched already-loaded module.
@@ -264,7 +270,7 @@ The separate [live preset procedure](docs/chassis-control.md#validation) changes
 
 ## Roadmap
 
-- Repair AlienFX communication and verify physical colour switching and lighting effects.
+- Map the three lighting zones, verify further colours and develop lighting effects.
 - Expand hardware detection, sensor coverage and testing across Alienware models.
 - Refine automatic fan curves and thermal management using hardware observations.
 - Improve performance, stability and recovery across suspend, resume and service restarts.

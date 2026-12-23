@@ -18,6 +18,8 @@ owner(){ basename "$(readlink "$dev/driver" || echo unbound)"; }
 if [[ ${1:-} == revoke ]]; then
     if [[ $(owner) == "$ours" && -e $dev/chassis_control ]]; then
         echo auto > "$dev/chassis_control"
+        chmod 0200 "$dev/alienfx"
+        chgrp root "$dev/alienfx"
         chmod 0644 "$dev/chassis_control"
         chgrp root "$dev/chassis_control"
     fi
@@ -42,9 +44,11 @@ if [[ $(owner) != "$ours" ]]; then
     if [[ $(owner) == "$stock" ]]; then echo "$id" > "$bus/drivers/$stock/unbind"; fi
     if [[ $(owner) == unbound ]]; then echo "$id" > "$bus/drivers/$ours/bind"; fi
 fi
-[[ $(owner) == "$ours" && $(</sys/module/aurora_r6_hwmon/version) == 0.4.0 &&
+[[ $(owner) == "$ours" && $(</sys/module/aurora_r6_hwmon/version) == 0.5.0 &&
    $(</sys/module/aurora_r6_hwmon/srcversion) == "$(modinfo -F srcversion "$module")" &&
    $(<"$dev/chassis_control") == auto && $(<"$dev/cooling_snapshot") == '80=00 81=00 82=00 36=ff '* ]]
 chgrp aurora-r6d "$dev/chassis_control"
 chmod 0664 "$dev/chassis_control"
 trap - EXIT
+chgrp aurora-r6d "$dev/alienfx"
+chmod 0220 "$dev/alienfx"

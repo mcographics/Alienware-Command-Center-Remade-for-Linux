@@ -50,6 +50,9 @@ class Dashboard final : public QWidget
     int tabIndex = 0;
     QString activeMode;
     QColor chosen{"#00dcff"};
+    bool nativeAvailable = false, nativeSelected = false, sendingColor = false;
+    void selectChassis();
+    void sendChassisColor();
     QString rgbDevice, effect = "Direct";
     QStringList devices, effects{"Direct"}, zones;
     int zone = -1;

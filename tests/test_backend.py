@@ -9,6 +9,28 @@ from unittest.mock import patch
 from backend import aurorad as svc
 
 
+class LightingTests(unittest.TestCase):
+    def test_lighting_is_separate_from_cooling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hw = svc.Hardware.__new__(svc.Hardware)
+            hw.dev = Path(tmp)
+            led = hw.dev / "alienfx"
+            led.touch()
+            for bad in ("rgb 0 abcdef", "rgb 8 123456", "rgb 7 fffffg",
+                        "rgb 7 00ffff\nauto", "rgb 7 123", "fixed 100"):
+                with self.assertRaises(ValueError):
+                    hw.lighting(bad)
+            self.assertEqual(led.read_bytes(), b"")
+            with self.assertRaises(ValueError):
+                svc.validate("rgb 7 00ffff")
+            with patch.object(svc.time, "monotonic", return_value=10):
+                hw.lighting("rgb 7 00ffff")
+                with self.assertRaises(ValueError):
+                    hw.lighting("rgb 1 ff0000")
+            self.assertEqual(led.read_bytes(), b"7 00ffff\n")
+            self.assertFalse((hw.dev / "chassis_control").exists())
+
+
 class Device:
     def __init__(self):
         self.mode = "auto"
