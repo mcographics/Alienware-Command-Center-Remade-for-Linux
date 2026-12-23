@@ -1,48 +1,281 @@
-# Remade for Linux
+# Alienware Command Center
 
-**Built for the Community**
+### Remade for Linux — Built for the Community
 
-A native Qt 6 dashboard and independent systemd cooling service for the Alienware Aurora R6. The driver checks the exact model, board 07HV66 and BIOS 1.0.23. Other machines are unsupported. The service also requires Intel coretemp with a readable package critical temperature. The privileged installation is specific to the kernel that built the module.
+[![Platform Linux](https://img.shields.io/badge/platform-Linux-1676a3)](#hardware-compatibility)
+[![Qt 6](https://img.shields.io/badge/Qt-6-238636)](app/CMakeLists.txt)
+[![Verified on Aurora R6](https://img.shields.io/badge/tested_on-Aurora_R6-006e90)](#hardware-compatibility)
+[![GitHub issues](https://img.shields.io/github/issues/mcographics/aurora-r6-driver)](https://github.com/mcographics/aurora-r6-driver/issues)
 
-### Daily use
+Monitor temperatures, track fan speeds and control the **front intake and top exhaust** of an Alienware Aurora R6 from a native Linux desktop app. A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
 
-Open **Remade for Linux** in the applications menu. Choose **Auto Curve**, **60% Duty** or **Max Speed** on Home. Wait for confirmation from the controller. Under Thermals you can edit the curve, link both fans, set separate duties, or select **Restore Auto** to hand the fans back to firmware. The CPU cooling channel stays under firmware control. Closing the app does not end a service-owned mode.
+> [!IMPORTANT]
+> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. **AlienFX colour switching remains unresolved.**
 
-See [chassis controls and safeguards](docs/chassis-control.md) for thresholds, recovery and test procedures. A preset is a duty request, not an RPM target. Different fans can spin at different speeds for the same duty.
+![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
-### Build and install
+## Table of contents
 
-Requires a matching Linux kernel development tree, GCC, Make, CMake, Qt 6 Widgets/Network/Charts, Python 3.10+, systemd with sysusers, kmod, Bash and a desktop Polkit agent. Qt Test is needed for the optional tests. NVIDIA telemetry uses nvidia-smi. Power profiles and RGB controls use powerprofilesctl and OpenRGB when available.
+- [Project background](#project-background)
+- [Features and development status](#features-and-development-status)
+- [Hardware compatibility](#hardware-compatibility)
+- [Build, install and launch](#build-install-and-launch)
+- [Fan controls and configuration](#fan-controls-and-configuration)
+- [Thermal safeguards](#thermal-safeguards)
+- [Architecture and permissions](#architecture-and-permissions)
+- [Troubleshooting and maintenance](#troubleshooting-and-maintenance)
+- [Testing](#testing)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Open source and licensing](#open-source-and-licensing)
+- [Disclaimer](#disclaimer)
 
-Run the following from the project root as the intended desktop account. Review the source and installer first. The driver replaces the stock Alienware WMI binding, which can affect chassis lighting. Start with firmware Auto and close older control applications.
+## Project background
+
+On December 21, 2026, I officially switched from Windows 10 to Linux. My Alienware Aurora R6 made the move with me, but I lost the ability to reliably monitor its cooling system and manage the chassis fans. I wanted to see how hot the case was getting and know that the fans were responding.
+
+I decided to stay on Linux. Using Visual Studio Code and OpenAI Codex, I began rebuilding the parts of Alienware Command Center I relied on most, starting with temperature monitoring and fan control.
+
+I built this project out of necessity. I’m sharing it freely so other Alienware owners can take control of their hardware on Linux and help improve support for the machines they own.
+
+## Features and development status
+
+Most core monitoring and cooling functions have been exercised on the development R6. Development continues. **Working** refers to that configuration. **Partial** features depend on available sensors or external tools. **Experimental** features still need hardware or lifecycle validation.
+
+| Feature | Status | Current behaviour |
+| --- | --- | --- |
+| Temperature monitoring | Working | CPU package, firmware CPU and case ambient readings, plus available Linux hardware sensors |
+| Fan telemetry | Working | Live RPM, PWM duty, active mode and cooling history for the available channels |
+| Home presets | Working | Auto Curve, 60% Duty and Max Speed continue after the window closes |
+| Manual and fixed control | Working | Separate front and top settings or one linked duty, with firmware handoff |
+| Curve editor | Working | Editable CPU and case thresholds with a stepped response and cooldown margin |
+| System overview | Working | CPU usage, RAM, root filesystem usage, model and BIOS information |
+| GPU monitoring | Partial | NVIDIA telemetry via `nvidia-smi`, including temperature, utilisation, fan speed, memory and power where reported |
+| Performance profiles | Partial | Lists and requests profiles exposed by `powerprofilesctl` on the host |
+| AlienFX lighting | Experimental | Colour previews, device discovery and OpenRGB requests are implemented. Hardware colour changes are failing on the development R6 |
+| Recovery across sleep and failures | Experimental | Driver watchdog and service recovery are implemented. Physical suspend, resume and reboot still need broader validation |
+| Additional Alienware models and distribution packages | Planned | Hardware-specific validation and packaging work remain |
+
+The screenshots show the Linux application. Their readings are snapshots from one system. The lighting preview shows the selected colour even when the physical LEDs do not change.
+
+## Hardware compatibility
+
+| System | Chassis fan control |
+| --- | --- |
+| Alienware Aurora R6, board `07HV66`, BIOS `1.0.23` | **Verified development platform** with the required WMI interface and Intel `coretemp` |
+| Aurora R6 with another board or BIOS | Untested and blocked by the current checks |
+| Aurora R7, R8 and R9 | Potential future targets, untested and currently blocked |
+| Later Aurora R-series systems | Untested and currently blocked |
+| Alienware Area-51 and other Alienware systems that use Command Center | Research candidates, untested and currently blocked |
+
+Check the four identifiers in the order shown below. These commands only read system information.
+
+```bash
+cat /sys/class/dmi/id/{sys_vendor,product_name,board_name,bios_version}
+grep -H . /sys/class/hwmon/hwmon*/name
+```
+
+Expected identifiers are `Alienware`, `Alienware Aurora R6`, `07HV66` and `1.0.23`. The service also needs one `coretemp` device with readable `temp1_input` and `temp1_crit` files, and a matching Alienware WMI device.
+
+If the identifiers differ, skip the driver and service installation. You can still try the dashboard with whatever monitoring data Linux exposes. Leave the model and firmware checks intact. Matching external case designs do not establish matching fan controllers.
+
+## Build, install and launch
+
+### Requirements
+
+| Component | Requirements |
+| --- | --- |
+| Source and build | Git, Bash, GNU Make, GCC with C++20 support, CMake 3.20 or newer |
+| Dashboard | Qt 6 development files for Widgets, Network and Charts. Qt Test for optional UI tests |
+| Driver | Matching development tree for the running Linux kernel, WMI and hwmon support, `kmod` |
+| Cooling service | Python 3.10+, systemd with `systemd-sysusers`, Polkit with `pkexec` and a desktop authentication agent |
+| Optional integrations | `nvidia-smi`, `powerprofilesctl` and the `openrgb` CLI |
+
+Install these dependencies through your distribution. Package names vary. The project builds from source and uses Linux interfaces directly. No Windows driver bundle, firmware dump or Windows compatibility layer is required.
+
+### 1. Build and try the dashboard
+
+Run the commands in Bash as your regular desktop user. Keep the same project directory for subsequent steps.
+
+```bash
+git clone https://github.com/mcographics/aurora-r6-driver.git
+cd aurora-r6-driver
+cmake -S app -B app/build -DCMAKE_BUILD_TYPE=Release
+cmake --build app/build -j 2
+./app/build/aurora-thermal-control
+```
+
+Without a working backend the app can display available telemetry in **Monitor only** mode. Close the window before setting up hardware control.
+
+### 2. Install the desktop app
+
+```bash
+cmake --install app/build --prefix "$HOME/.local"
+```
+
+The desktop entry launches `aurora-thermal-control`. Make sure `$HOME/.local/bin` is on your desktop session’s `PATH`, or use the full launch command below.
+
+### 3. Enable chassis control on a matching R6
+
+> [!WARNING]
+> The installer loads a kernel module and changes the WMI binding from `alienware-wmi-wmax` to `aurora-r6-hwmon`. This can affect chassis lighting. Review the [installer](backend/install) and [binding helper](backend/bind-driver) first. Start in firmware Auto, close other fan controllers and use a trusted checkout.
 
 ```bash
 make -C "/lib/modules/$(uname -r)/build" M="$PWD" W=1 modules
-cmake -S app -B app/build -DCMAKE_BUILD_TYPE=Release
-cmake --build app/build -j 2
-cmake --install app/build --prefix "$HOME/.local"
 pkexec "$PWD/backend/install"
+```
+
+Proceed to `pkexec` only after the module builds successfully. If your kernel requires signed modules, follow your distribution’s module signing and trust process before installation. Setup asks for administrator approval and configures access for the desktop user who invoked it.
+
+### 4. Verify and launch
+
+```bash
+systemctl is-active aurora-r6-driver.service aurora-r6.socket aurora-r6.service
 "$HOME/.local/bin/aurora-thermal-control"
 ```
 
-The desktop entry expects the installation bin directory on PATH. Only the installation step needs administrator approval. Do not run the UI as root. The installer copies the module and backend into /usr/local/libexec/aurora-r6, creates a dedicated service account, installs system units and grants socket access to the installing desktop UID. It does not store passwords or change sudoers. The service starts at boot and stores its last verified configuration in /var/lib/aurora-r6/mode.json.
+Check that all three units report `active`. You can also launch **Remade for Linux** from the applications menu. Confirm that temperatures and RPM are updating before applying a preset. Always run the dashboard as your regular user.
 
-After a kernel update, rebuild for the running kernel and repeat the installation. A kernel requiring module signatures must trust the signed module. The installer does not disable Secure Boot, kernel lockdown or SELinux. An unmatched driver leaves the app in monitoring-only mode. No automatic kernel rebuild or cross-model support is provided.
+## Fan controls and configuration
 
-### Checks
+**Auto Curve** runs the project’s temperature policy. **Restore Auto** returns both chassis fans to the machine’s firmware. Use Restore Auto whenever you want to stop software control.
+
+| Control | Where | Behaviour |
+| --- | --- | --- |
+| Auto Curve | Home | Runs the saved CPU and case temperature curve |
+| 60% Duty | Home | Requests a fixed 60% on both chassis fans |
+| Max Speed | Home | Requests 100% on both chassis fans, subject to hardware limits |
+| Manual | Thermals | Choose front intake and top exhaust duties independently |
+| Fixed | Thermals | Link both fans at 45%, 60%, 75% or 100% |
+| Curve | Thermals | Edit the three rising thresholds for each sensor |
+| Auto / Restore Auto | Thermals | Release both chassis channels to firmware |
+
+In **Thermals**, choose a mode, edit its settings and press **Apply**. Manual uses the same four duty choices as Fixed. Home presets submit directly. Allow about seven seconds for verification. Check the active mode, duty and RPM after the change. A 100% request means maximum duty, with each fan reaching its own physical speed. Controller rounding can display a 75% request as 74%.
+
+![Thermals showing independent front intake and top exhaust duty controls](docs/screenshots/sensors.png)
+
+### How Auto Curve responds
+
+| Requested duty | Firmware CPU | Case ambient |
+| --- | --- | --- |
+| 45% base | Below first step | Below first step |
+| 60% | 51°C | 38°C |
+| 75% | 59°C | 42°C |
+| 100% | 68°C | 46°C |
+
+These are the default rising thresholds. **Either sensor** can raise the duty. For example, a case reading of 42°C requests at least 75% even if the firmware CPU reads only 48°C. To leave the 75% step, both readings must cool to 57°C and 40°C or lower. This 2°C margin reduces rapid switching near a threshold.
+
+The CPU gauge on Home normally shows package temperature. The curve uses the separate firmware CPU reading shown in Thermals. The editor accepts CPU thresholds from 30–68°C and case thresholds from 20–46°C, spaced at least 2°C apart per sensor.
+
+![Thermals curve editor with separate CPU and case steps and a cooling history chart](docs/screenshots/curve.png)
+
+The service saves the verified mode and last curve in `/var/lib/aurora-r6/mode.json`. Use the editor to change them. Closing the app leaves the service running. On startup it attempts to restore the saved configuration subject to hardware checks.
+
+## Thermal safeguards
+
+- When software takes over, the driver requests at least 60% for a five-second spin-up period.
+- At 68°C firmware CPU or 46°C case temperature, the driver requests full chassis duty even in Manual or Fixed. The service also requests full duty within 10°C of the CPU package’s reported critical temperature and maintains that override until the margin exceeds 15°C.
+- Invalid readings, firmware CPU at 75°C or above, case temperature at 60°C or above, or failed controller checks trigger an attempt to return control to firmware. These are software operating limits, not recommended operating temperatures.
+- The driver checks the CPU cooling channel and never issues a pump duty command. It checks chassis rotation and controller readback before accepting continued software control.
+- The driver attempts firmware recovery if the service stops renewing its eight-second lease. It also releases control on suspend. On resume the service checks the hardware before reapplying settings.
+
+A recovery attempt can fail. If the app reports unconfirmed control, inspect temperatures, RPM and the service journal immediately. See [chassis controls and safeguards](docs/chassis-control.md) for the detailed recovery sequence.
+
+## Architecture and permissions
+
+| Layer | Responsibility |
+| --- | --- |
+| [Qt 6 dashboard](app/src) | Reads Linux telemetry, animates gauges, plots fan history and submits mode requests over a local Unix socket |
+| [Cooling service](backend/aurorad.py) | Validates requests, checks temperatures and readback, saves verified settings and renews the driver lease independently of the UI |
+| [Kernel driver](aurora_r6_hwmon.c) and [control policy](r6_policy.h) | Expose WMI readings through Linux hwmon, apply chassis duties, enforce thermal limits and handle loss of service |
+| [System setup](backend/install) | Installs the module and backend under `/usr/local/libexec/aurora-r6`, registers systemd units and configures the authorised desktop UID |
+
+**Why fan buttons don’t ask for a password.** Polkit authorises setup. At startup a privileged helper checks the hardware and grants the dedicated `aurora-r6d` account write access to the driver's `chassis_control` attribute. The [running service](backend/aurora-r6.service) has no Linux capabilities. The graphical app never needs root privileges.
+
+Systemd creates `/run/aurora-r6.sock` with mode `0600` for the configured desktop UID. The service independently verifies the peer UID using `SO_PEERCRED` and accepts only bounded, validated requests. The UI cannot supply arbitrary commands, paths or register writes. The installer stores the UID in `/etc/aurora-r6.uid`. It stores no passwords and makes no changes to sudoers.
+
+## Troubleshooting and maintenance
+
+Start with these read-only checks from the project directory.
 
 ```bash
-systemctl status aurora-r6.service aurora-r6.socket aurora-r6-driver.service
-journalctl -u aurora-r6 -u aurora-r6-driver -b
+systemctl status aurora-r6-driver.service aurora-r6.socket aurora-r6.service --no-pager
+journalctl -b -u aurora-r6-driver -u aurora-r6 --no-pager -n 80
 tools/r6-monitor status
+id -u
+stat -c '%a %u %n' /run/aurora-r6.sock
+```
+
+| Symptom | What to check |
+| --- | --- |
+| Dashboard says **Monitor only** | Check the DMI identifiers, service status, WMI binding and `coretemp` readings. The socket owner must match your UID. |
+| Build directory missing or module rejected | Compare `uname -r` with the installed kernel development tree and `modinfo -F vermagic ./aurora_r6_hwmon.ko`. Check module signing requirements. |
+| Preset fails or falls back to Auto | Read the journal for sensor, duty, RPM or mode mismatches. Avoid competing controllers and legacy boost tools. Verify firmware control before retrying. |
+| Top fan reads zero | Firmware Auto can stop the top fan. A stationary fan during sustained software control warrants investigation. |
+| GPU or profile information missing | Check `nvidia-smi` or `powerprofilesctl list` as your desktop user. Availability depends on the installed driver and provider. |
+| Lighting preview changes but LEDs do not | This is a known issue. `openrgb --list-devices` can help diagnose detection. A completed CLI request does not confirm a physical colour change. |
+| SELinux denies access | The installer runs `restorecon` when available. Review audit denials and labels with your distribution’s tools. Keep enforcement enabled. Enforcing SELinux has yet to be verified. |
+
+**Kernel updates.** The module is specific to the running kernel. After booting a new kernel, install matching development files, rebuild the module and repeat the authorised setup. Automatic module rebuilding is planned work. The installer rejects a mismatched already-loaded module.
+
+**Return to stock operation.** Select **Restore Auto**, verify firmware control and close the app. An administrator can then run the following commands and reboot to restore normal driver selection. This leaves installed files and saved settings in place.
+
+```bash
+systemctl disable --now aurora-r6.socket aurora-r6.service
+systemctl stop aurora-r6-driver.service
+```
+
+## Testing
+
+Run the following checks from the repository root. They exercise policy logic, backend failure handling, isolated shell fixtures and the Qt dashboard without requesting live fan changes.
+
+```bash
 python3 -B -m unittest discover -s tests -p test_backend.py
+bash tests/monitor.sh
+bash tests/boost.sh
 cmake -S app -B app/build -DAURORA_UI_TESTS=ON
 cmake --build app/build -j 2
 ctest --test-dir app/build --output-on-failure
+cc tests/policy.c -o app/build/policy-test && app/build/policy-test
+cc tests/curve.c -o app/build/curve-test && app/build/curve-test
 ```
 
-For removal or maintenance, first select Restore Auto and verify the live mode. An administrator can disable and stop aurora-r6.socket and aurora-r6.service, then stop aurora-r6-driver.service to revoke control permissions. A reboot after disabling these units restores normal kernel driver selection. The saved settings remain on disk. Do not run legacy hardware diagnostics such as tools/r6-boost alongside the service.
+The separate [live preset procedure](docs/chassis-control.md#validation) changes real fan speeds and finishes on the default curve. It is excluded from automated tests. Use it only on the verified configuration with the default curve already selected.
 
-### Distribution status
+## Roadmap
 
-This is an unofficial community project unaffiliated with Dell or Alienware. Test the complete lifecycle on the target distribution before packaging it. Check redistribution rights for the supplied reference artwork, branding and icons before publishing a binary. No Dell installers, proprietary thermal DLLs or firmware dumps are necessary for normal operation.
+- Repair AlienFX communication and verify physical colour switching and lighting effects.
+- Expand hardware detection, sensor coverage and testing across Alienware models.
+- Refine automatic fan curves and thermal management using hardware observations.
+- Improve performance, stability and recovery across suspend, resume and service restarts.
+- Validate more Linux distributions, including systems with SELinux enforcement.
+- Simplify installation, packaging and kernel updates.
+- Review community feedback, incorporate contributions and publish ongoing updates.
+
+## Contributing
+
+[Report a bug or suggest a feature](https://github.com/mcographics/aurora-r6-driver/issues/new) or [open a pull request](https://github.com/mcographics/aurora-r6-driver/pulls). Developers, Linux enthusiasts and Alienware owners can all help.
+
+For a hardware report, include the model, board, BIOS version, Linux distribution, kernel version, selected mode, expected behaviour and observed temperatures, duty and RPM. Redact service tags, serial numbers, usernames and private paths from logs and screenshots.
+
+For an untested model, begin with read-only detection results. Driver and firmware research, sensor mapping, documentation fixes, packaging, performance improvements and stability tests are welcome. Include the checks you ran and distinguish hardware observations from fixture-based results.
+
+## Open source and licensing
+
+This project is free and open source. There are no subscriptions, paid features or licensing fees. The goal is to keep it freely available and community-driven.
+
+The [MIT License](LICENSE) applies to original project material without a separate licence notice, including the dashboard source and documentation. It permits commercial use, modification and redistribution under its terms.
+
+The following files retain their explicit [GPL-2.0-only](LICENSES/GPL-2.0-only.txt) notices and terms.
+
+- `aurora_r6_hwmon.c`, `r6_policy.h` and `r6_curve.h`
+- `backend/aurorad.py`, `backend/bind-driver` and `backend/install`
+- `tools/curve-preview.c`
+
+Respect those terms when redistributing the covered components. Third-party dependencies, artwork and trademarks remain subject to their respective rights and licences.
+
+## Disclaimer
+
+This is an independent, unofficial, community-developed application. It is not affiliated with, endorsed by or supported by Dell Technologies or Alienware. Alienware and AlienFX are trademarks of their respective owners.
+
+Changing cooling behaviour can cause overheating, instability or hardware damage. Monitor temperatures and fan rotation when changing settings, especially under load. Use manual duty controls responsibly. If cooling appears inadequate, stop the workload, request **Restore Auto** and verify recovery. Shut down the system if temperatures continue to rise or cooling cannot be confirmed.
