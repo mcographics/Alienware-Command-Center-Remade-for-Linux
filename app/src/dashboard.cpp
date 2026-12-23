@@ -10,7 +10,7 @@ namespace
 bool animated(const QString &name)
 {
     return name == "Breathing" || name == "Pulsing" || name == "Blinking" ||
-           name == "Spectrum" || name == "Rainbow";
+           name == "Spectrum";
 }
 
 QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
@@ -87,7 +87,6 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
     setFocusPolicy(Qt::StrongFocus);
     setFocus();
     setAttribute(Qt::WA_OpaquePaintEvent);
-    rgbJob = new QProcess(this);
     lightTimer.setSingleShot(true);
     lightTimer.setTimerType(Qt::PreciseTimer);
     connect(&lightTimer, &QTimer::timeout, this, &Dashboard::advanceLighting);
@@ -123,7 +122,7 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
         });
         presetButtons[i]->setEnabled(false);
     }
-    hit({284, 588, 299, 36}, "Select a lighting device or chassis zone", [this] { lighting(); });
+    hit({284, 588, 299, 36}, "Select a lighting zone", [this] { lighting(); });
     picker =
         hit({330, 629, 134, 134}, "Drag to change hue or saturation. Enter opens the color dialog.",
             [this] { colorPicker(); });
@@ -147,7 +146,8 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
             update();
         });
     hit({283, 807, 152, 43}, "Lighting mode", [this] { chooseEffect(); });
-    hit({445, 807, 136, 43}, "Apply to selected device", [this] { applyRGB(); });
+    applyLight = hit({445, 807, 136, 43}, "Apply to selected zone", [this] { startLighting(); });
+    applyLight->setEnabled(false);
     hit({1231, 589, 403, 52}, "System information", [this] { info(); });
     hit({1231, 653, 403, 52}, "Storage and sensor readings", [this] { details(false); });
     hit({1231, 717, 403, 52}, "Cooling history", [this] { details(true); });
@@ -285,10 +285,7 @@ void Dashboard::sample(const QString &base)
     connected = !base.isEmpty();
     driver = readValue("/sys/module/aurora_r6_hwmon/version");
     auto ctrl = controller();
-    bool available = !ctrl.isEmpty() && QFileInfo::exists(ctrl + "/alienfx");
-    if (available && !nativeAvailable && rgbDevice.isEmpty())
-        selectChassis();
-    nativeAvailable = available;
+    applyLight->setEnabled(!ctrl.isEmpty() && QFileInfo::exists(ctrl + "/alienfx"));
     QString snap = ctrl.isEmpty() ? QString() : readValue(ctrl + "/cooling_snapshot");
     mode = snap.contains("81=00 82=00")   ? "Firmware auto"
            : snap.contains("81=e0 82=e0") ? "Manual duty"
@@ -383,16 +380,14 @@ void Dashboard::command(QProcess *job, QString program, QStringList args,
     if (job->state() != QProcess::NotRunning)
         return;
     job->disconnect(this);
-    bool temporary = job != rgbJob;
-    connect(job, &QProcess::errorOccurred, this, [this, job, temporary](QProcess::ProcessError e) {
+    connect(job, &QProcess::errorOccurred, this, [this, job](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart) {
             QMessageBox::warning(this, "Command unavailable", job->errorString());
-            if (temporary)
-                job->deleteLater();
+            job->deleteLater();
         }
     });
     connect(job, &QProcess::finished, this,
-            [this, job, done, temporary](int code, QProcess::ExitStatus status) {
+            [this, job, done](int code, QProcess::ExitStatus status) {
                 auto output = QString::fromUtf8(job->readAllStandardOutput());
                 auto error = QString::fromUtf8(job->readAllStandardError()).trimmed();
                 if (code == 0 && status == QProcess::NormalExit)
@@ -402,8 +397,7 @@ void Dashboard::command(QProcess *job, QString program, QStringList args,
                         this, "Command failed",
                         error.isEmpty() ? "The operation was cancelled or could not be completed."
                                         : error.left(500));
-                if (temporary)
-                    job->deleteLater();
+                job->deleteLater();
                 update();
             });
     job->start(program, args);
@@ -439,7 +433,7 @@ void Dashboard::info()
                 "ambient sensor. "
                 "Fan bars show measured PWM duty. A zero RPM reading can also indicate a missing "
                 "tachometer signal. "
-                "Lighting colors are previews until sent to the R6 chassis or an OpenRGB device.")
+                "Lighting colors are previews until sent to the R6 chassis.")
             .arg(model, QSysInfo::prettyProductName(), QSysInfo::kernelVersion(), bios,
                  driver.isEmpty() ? "unavailable" : driver,
                  profile.isEmpty() ? "unavailable" : profile, mode));
@@ -480,43 +474,6 @@ void Dashboard::colorPicker()
         update();
     }
 }
-void Dashboard::discover()
-{
-    if (rgbJob->state() != QProcess::NotRunning)
-        return;
-    nativeSelected = false;
-    devices.clear();
-    zones.clear();
-    zone = -1;
-    rgbDevice.clear();
-    effect = "Direct";
-    update();
-    command(rgbJob, "openrgb", {"--list-devices"}, [this](QString output) {
-        for (auto line : output.split('\n')) {
-            auto match = QRegularExpression("^\\s*(\\d+):\\s+(.+)$").match(line);
-            if (match.hasMatch())
-                devices << line.trimmed();
-        }
-        rgbJob->setProperty("inventory", output);
-        if (devices.isEmpty())
-            QMessageBox::information(
-                this, "OpenRGB",
-                "No supported RGB devices were reported. Color preview remains available.");
-        else
-            lighting();
-    });
-}
-void Dashboard::selectChassis()
-{
-    nativeSelected = true;
-    rgbDevice = "Aurora R6 · All zones";
-    zones = {"Zone 1", "Zone 2", "Zone 3"};
-    zone = -1;
-    effect = "Static";
-    effects = {"Static", "Breathing", "Pulsing", "Spectrum", "Blinking", "Off"};
-    update();
-}
-
 void Dashboard::startLighting()
 {
     runningEffect = effect;
@@ -609,9 +566,7 @@ void Dashboard::advanceLighting()
 void Dashboard::lighting()
 {
     QMenu menu(this);
-    if (nativeAvailable)
-        menu.addAction("Aurora R6 chassis", this, &Dashboard::selectChassis);
-    if (!rgbDevice.isEmpty()) {
+    if (applyLight->isEnabled()) {
         menu.addAction("All zones", this, [this] {
             zone = -1;
             update();
@@ -623,42 +578,11 @@ void Dashboard::lighting()
             });
         menu.addSeparator();
     }
-    for (auto name : devices) {
-        menu.addAction(name, this, [this, name] {
-            nativeSelected = false;
-            rgbDevice = name;
-            effect = "Direct";
-            effects = {"Direct"};
-            QString lines = rgbJob->property("inventory").toString().section(name, 1, 1);
-            auto modes = textField(lines.section(QRegularExpression("\\n\\s*\\d+: "), 0, 0),
-                                   "Modes:\\s*([^\\n]+)");
-            zones.clear();
-            zone = -1;
-            auto zoneLine = textField(lines.section(QRegularExpression("\\n\\s*\\d+: "), 0, 0),
-                                      "Zones:[ \\t]*([^\\n]+)");
-            auto matches =
-                QRegularExpression(R"rx('([^']+)'|"([^"]+)"|(\S+))rx").globalMatch(zoneLine);
-            while (matches.hasNext()) {
-                auto match = matches.next();
-                zones << match.captured(match.lastCapturedIndex());
-            }
-            for (QString s : {"Static", "Breathing", "Spectrum", "Rainbow", "Off"})
-                if (modes.contains(QRegularExpression("\\b" + s + "\\b",
-                                                      QRegularExpression::CaseInsensitiveOption)))
-                    effects << s;
-            update();
-        });
-    }
-    menu.addAction("Scan for OpenRGB devices", this, &Dashboard::discover);
     menu.addAction("Choose preview color", this, &Dashboard::colorPicker);
     menu.exec(QCursor::pos());
 }
 void Dashboard::chooseEffect()
 {
-    if (rgbDevice.isEmpty()) {
-        lighting();
-        return;
-    }
     QMenu menu(this);
     for (auto s : effects)
         menu.addAction(s, this, [this, s] {
@@ -667,37 +591,6 @@ void Dashboard::chooseEffect()
         });
     menu.exec(QCursor::pos());
 }
-void Dashboard::applyRGB()
-{
-    if (nativeSelected) {
-        startLighting();
-        return;
-    }
-    if (rgbDevice.isEmpty()) {
-        discover();
-        return;
-    }
-    QString deviceName = rgbDevice.section(':', 1).trimmed();
-    if (deviceName.size() < 3 || devices.filter(deviceName, Qt::CaseInsensitive).size() != 1) {
-        QMessageBox::warning(this, "Lighting", "Select a uniquely named RGB device.");
-        return;
-    }
-    QStringList args{"--device", deviceName};
-    if (zone >= 0)
-        args << "--zone" << QString::number(zone);
-    if (effect == "Breathing" || effect == "Rainbow" || effect == "Spectrum")
-        args << "--mode" << effect << "--speed" << QString::number(speed);
-    else if (effect != "Direct")
-        args << "--mode" << effect;
-    if (effect == "Direct" || effect == "Static" || effect == "Breathing")
-        args << "--color" << chosen.name().mid(1);
-    command(rgbJob, "openrgb", args, [this](QString) {
-        QMessageBox::information(
-            this, "Lighting",
-            "OpenRGB finished the request. Check the selected device for the result.");
-    });
-}
-
 void Dashboard::paintEvent(QPaintEvent *event)
 {
     QPainter p(this);
@@ -963,10 +856,8 @@ void Dashboard::paintEvent(QPaintEvent *event)
         text({214, 702, 96, 28}, "Preview", 15, muted, false, true);
         box({284, 588, 299, 36});
         text({297, 588, 252, 36},
-             rgbJob->state() != QProcess::NotRunning ? "Connecting…"
-             : rgbDevice.isEmpty()                   ? "Select RGB device"
-             : zone >= 0                             ? zones.value(zone)
-                                                     : rgbDevice,
+             !applyLight->isEnabled() ? "AlienFX unavailable"
+             : zone >= 0 ? zones.value(zone) : QString("Aurora R6 · All zones"),
              16);
         text({550, 584, 30, 35}, "⌄", 20, ice, true, true);
         p.save();
@@ -1002,7 +893,9 @@ void Dashboard::paintEvent(QPaintEvent *event)
         box({283, 807, 152, 43});
         text({283, 807, 152, 43}, effect + "   ⌄", 16, white, false, true);
         box({445, 807, 136, 43}, true);
-        text({445, 807, 136, 43}, rgbDevice.isEmpty() ? "Find devices" : nativeSelected && animated(effect) ? "Apply effect" : "Apply color", 16, white,
+        text({445, 807, 136, 43},
+             !applyLight->isEnabled() ? "Preview only" : animated(effect) ? "Apply effect" : "Apply color",
+             16, applyLight->isEnabled() ? white : muted,
              true, true);
     }
     if (dirty({642, 526, 546, 350})) {

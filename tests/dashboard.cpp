@@ -29,11 +29,6 @@ int main(int argc, char **argv)
     qputenv("OUTPUT", dir.path().toUtf8());
     stub("powerprofilesctl",
          R"(if [ "$1" = "get" ]; then echo balanced; else echo "$@" > "$OUTPUT/profile"; fi)");
-    stub("openrgb", R"(if [ "$1" = "--list-devices" ]; then
-        echo "0: Test Chassis"
-        echo "  Modes: [Direct] Static Breathing"
-        echo "  Zones: 'Side Panel' Logo"
-    else echo "$@" > "$OUTPUT/rgb"; fi)");
     Dashboard view;
     view.resize(1350, 765);
     int page = -1;
@@ -105,23 +100,7 @@ int main(int argc, char **argv)
     QTest::mouseClick(wheel, Qt::LeftButton, Qt::NoModifier,
                       QPoint(wheel->width() - 9, wheel->height() / 2));
     click("#ff2848");
-    auto selectFirst = []() {
-        auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
-        if (!menu)
-            qFatal("Missing menu");
-        QTest::keyClick(menu, Qt::Key_Down);
-        QTest::keyClick(menu, Qt::Key_Return);
-    };
-    QTimer::singleShot(150, selectFirst);
-    click("Apply to selected");
-    QTest::qWait(350);
-    QTimer::singleShot(150, []() {
-        if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
-            box->accept();
-    });
-    click("Apply to selected");
-    QTest::qWait(350);
-    check(output("rgb") == "--device Test Chassis --color ff2848");
+    check(!button("Apply to selected")->isEnabled());
     QLocalServer server;
     check(server.listen(dir.filePath("test.sock")));
     QList<QByteArray> sent;
@@ -151,7 +130,12 @@ int main(int argc, char **argv)
         });
         click(buttonName);
     };
-    select("Select a lighting", "Aurora R6 chassis");
+    select("Select a lighting", "Zone 2");
+    click("Apply to selected");
+    QTest::qWait(650);
+    check(sent.size() == 1 && sent.first() == "rgb 2 ff2848");
+    sent.clear();
+    select("Select a lighting", "All zones");
     for (QString name : {"Breathing", "Pulsing", "Blinking", "Spectrum"}) {
         select("Lighting mode", name);
         click("Apply to selected");

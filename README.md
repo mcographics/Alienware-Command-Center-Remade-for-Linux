@@ -12,7 +12,7 @@
 Monitor temperatures, track fan speeds and control the **front intake and top exhaust** of an Alienware Aurora R6 from a native Linux desktop app. A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
 
 > [!IMPORTANT]
-> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. Native AlienFX requires the updated dashboard, service and driver 0.5.0. Packages through v0.5.6 use OpenRGB only.
+> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. Native AlienFX requires the updated dashboard, service and driver 0.5.0. Native lighting is unavailable in packages through v0.5.6.
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
@@ -91,7 +91,7 @@ If the identifiers differ, skip the driver and service installation. You can sti
 | Dashboard | Qt 6 development files for Widgets, Network and Charts. Qt Test for optional UI tests |
 | Driver | Matching development tree for the running Linux kernel, WMI and hwmon support, `kmod` |
 | Cooling service | Python 3.10+, systemd with `systemd-sysusers`, Polkit with `pkexec` and a desktop authentication agent |
-| Optional integrations | `nvidia-smi`, `powerprofilesctl` and the `openrgb` CLI |
+| Optional integrations | `nvidia-smi` and `powerprofilesctl` |
 
 Install these dependencies through your distribution. Package names vary. The project builds from source and uses Linux interfaces directly. No Windows driver bundle, firmware dump or Windows compatibility layer is required.
 
@@ -164,7 +164,7 @@ For an animation, select **Breathing** for a gradual fade, **Pulsing** for a bri
 
 The dashboard runs one chassis animation at a time and can stay minimized. Closing it ends animation updates and may leave the last colour displayed. Stop the effect first to leave a steady colour. The updated lighting service allows up to eight colour changes per second and slows down when firmware replies take longer. The dashboard previews the animation continuously. The physical LEDs use 15 brightness levels per channel, so some steps may be visible.
 
-The R6 chassis uses the same WMI driver as cooling. OpenRGB remains optional for other devices.
+The R6 chassis uses the same WMI driver as cooling. The dashboard controls the three chassis zones directly through the Aurora service.
 
 ## Fan controls and configuration
 
@@ -243,7 +243,7 @@ stat -c '%a %u %n' /run/aurora-r6.sock
 | Preset fails or falls back to Auto | Read the journal for sensor, duty, RPM or mode mismatches. Avoid competing controllers and legacy boost tools. Verify firmware control before retrying. |
 | Top fan reads zero | Firmware Auto can stop the top fan. A stationary fan during sustained software control warrants investigation. |
 | GPU or profile information missing | Check `nvidia-smi` or `powerprofilesctl list` as your desktop user. Availability depends on the installed driver and provider. |
-| Lighting preview changes but LEDs do not | Check the selected device and zone and confirm the updated module and service are active. For external devices, check `openrgb --list-devices`. |
+| Lighting preview changes but LEDs do not | Check the selected zone and confirm the updated module and service are active. |
 | SELinux denies access | The installer runs `restorecon` when available. Review audit denials and labels with your distribution’s tools. Keep enforcement enabled. Enforcing SELinux has yet to be verified. |
 
 **Kernel updates.** The module is specific to the running kernel. After booting a new kernel, install matching development files, rebuild the module and repeat the authorised setup. Automatic module rebuilding is planned work. The installer rejects a mismatched already-loaded module.

@@ -50,8 +50,8 @@ class Dashboard final : public QWidget
     int tabIndex = 0;
     QString activeMode;
     QColor chosen{"#00dcff"};
-    bool nativeAvailable = false, nativeSelected = false, sendingColor = false;
-    void selectChassis();
+    bool sendingColor = false;
+    QPushButton *applyLight{};
     void startLighting();
     void advanceLighting();
     void stopLighting();
@@ -63,11 +63,11 @@ class Dashboard final : public QWidget
     int lightMask = 7, lightSpeed = 50, sentMask = 0;
     bool pendingLight = false;
     QPushButton *stopLight{};
-    QString rgbDevice, effect = "Direct";
-    QStringList devices, effects{"Direct"}, zones;
+    QString effect = "Static";
+    const QStringList effects{"Static", "Breathing", "Pulsing", "Spectrum", "Blinking", "Off"};
+    const QStringList zones{"Zone 1", "Zone 2", "Zone 3"};
     int zone = -1;
     int speed = 50;
-    QProcess *rgbJob;
     QString selected, serviceMessage;
     QElapsedTimer frame;
     QList<QPair<QRect, QPushButton *>> controls;
@@ -78,9 +78,7 @@ class Dashboard final : public QWidget
     void setProfile(QString);
     void pollProfile();
     void lighting();
-    void discover();
     void chooseEffect();
-    void applyRGB();
     void colorPicker();
     void info();
     void profileMenu();
