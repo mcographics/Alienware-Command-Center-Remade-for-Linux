@@ -7,6 +7,34 @@ QString runCommand(const QString &, const QStringList &);
 
 namespace
 {
+bool animated(const QString &name)
+{
+    return name == "Breathing" || name == "Pulsing" || name == "Blinking" ||
+           name == "Spectrum" || name == "Rainbow";
+}
+
+QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
+{
+    if (name == "Off")
+        return Qt::black;
+    if (!animated(name))
+        return base;
+    // At maximum speed allow at least two hardware updates per blink,
+    // eight per pulse, twelve per breath and 24 per hue rotation.
+    const int steps = name == "Blinking" ? 2 : name == "Pulsing" ? 8 :
+                      name == "Breathing" ? 12 : 24;
+    const double period = steps * 600. * (4. - 3. * speed / 100.);
+    const double phase = std::fmod(ms / period, 1.);
+    if (name == "Spectrum")
+        return QColor::fromHsv((qMax(0, base.hue()) + int(360 * phase)) % 360, 255, 255);
+    if (name == "Blinking")
+        return phase < .5 ? base : QColor(Qt::black);
+    const double level = name == "Pulsing" ? .05 + .95 * std::pow(1. - phase, 3)
+                                          : .5 + .5 * std::cos(6.283185307179586 * phase);
+    return QColor(qRound(base.red() * level), qRound(base.green() * level),
+                  qRound(base.blue() * level));
+}
+
 const QStringList ids{"balanced", "performance", "power-saver"};
 const QStringList titles{"Balanced", "Performance", "Power saver"};
 const QStringList modes{"Auto", "Manual", "Fixed", "Curve"};
@@ -16,6 +44,9 @@ const QStringList paletteColors{"#214dff", "#00dcff", "#04ef70", "#b0ff00",
 const QString cpuPath = "/sys/devices/system/cpu/cpu0/cpufreq/";
 QString controller()
 {
+#ifdef AURORA_TEST_DASHBOARD
+    return qEnvironmentVariable("OUTPUT");
+#else
     QDir bus("/sys/bus/wmi/devices");
     const auto matches = bus.entryList({"A70591CE-A997-11DA-B012-B622A1EF5492-*"}, QDir::Dirs);
     if (matches.size() != 1)
@@ -23,6 +54,7 @@ QString controller()
     auto path = bus.filePath(matches.first());
     return QFileInfo(path + "/driver").symLinkTarget().endsWith("/aurora-r6-hwmon") ? path
                                                                                     : QString();
+#endif
 }
 double number(QString s, double divisor = 1)
 {
@@ -57,6 +89,11 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
     setFocus();
     setAttribute(Qt::WA_OpaquePaintEvent);
     rgbJob = new QProcess(this);
+    lightTimer.setSingleShot(true);
+    lightTimer.setTimerType(Qt::PreciseTimer);
+    connect(&lightTimer, &QTimer::timeout, this, &Dashboard::advanceLighting);
+    stopLight = hit({466, 534, 117, 36}, "Stop animation", [this] { stopLighting(); });
+    stopLight->setEnabled(false);
     model = readValue("/sys/class/dmi/id/product_name").remove("Alienware ");
     bios = readValue("/sys/class/dmi/id/bios_version");
     cpuName = textField(readValue("/proc/cpuinfo"), "model name\\s*:\\s*([^\\n]+)");
@@ -96,7 +133,7 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
         "QPushButton{background:transparent;border:0;}QPushButton:focus{border:1px solid #4aefff;}");
     hit({473, 674, 113, 42}, "Enter a custom color", [this] { colorPicker(); });
     hit({469, 719, 119, 31}, "Lighting effect speed", [this] {
-        if (effect != "Breathing" && effect != "Rainbow" && effect != "Spectrum")
+        if (!animated(effect))
             return;
         bool ok;
         int n = QInputDialog::getInt(this, "Lighting", "Effect speed (%)", speed, 0, 100, 1, &ok);
@@ -474,30 +511,76 @@ void Dashboard::selectChassis()
     zones = {"Zone 1", "Zone 2", "Zone 3"};
     zone = -1;
     effect = "Static";
-    effects = {"Static", "Off"};
+    effects = {"Static", "Breathing", "Pulsing", "Spectrum", "Blinking", "Off"};
     update();
 }
 
-void Dashboard::sendChassisColor()
+void Dashboard::startLighting()
+{
+    runningEffect = effect;
+    lightSpeed = speed;
+    baseColor = chosen;
+    lightMask = zone < 0 ? 7 : 1 << zone;
+    lightClock.start();
+    pendingLight = true;
+    stopLight->setEnabled(animated(runningEffect));
+    advanceLighting();
+    update();
+}
+
+void Dashboard::stopLighting()
+{
+    runningEffect = "Static";
+    stopLight->setEnabled(false);
+    pendingLight = true;
+    advanceLighting();
+    update();
+}
+
+void Dashboard::advanceLighting()
 {
     if (sendingColor)
         return;
+    lightTimer.stop();
+    const auto elapsed = lastWrite.isValid() ? lastWrite.elapsed() : 550;
+    if (elapsed < 550) {
+        lightTimer.start(int(550 - elapsed));
+        return;
+    }
+    const QColor next = lightFrame(runningEffect, baseColor, lightSpeed, lightClock.elapsed());
+    if (!pendingLight && next == sentColor && sentMask == lightMask) {
+        lightTimer.start(80);
+        return;
+    }
     sendingColor = true;
+    pendingLight = false;
     auto *socket = new QLocalSocket(this);
-    const QString cmd = QString("rgb %1 %2").arg(zone < 0 ? 7 : 1 << zone)
-                            .arg(effect == "Off" ? QString("000000") : chosen.name().mid(1));
-    auto finish = [this, socket, cmd](QJsonObject reply) {
+    const int mask = lightMask;
+    const QString cmd = QString("rgb %1 %2").arg(mask).arg(next.name().mid(1));
+    auto finish = [this, socket, cmd, next, mask](QJsonObject reply) {
         if (socket->property("done").toBool())
             return;
         socket->setProperty("done", true);
         socket->abort();
         socket->deleteLater();
         sendingColor = false;
-        if (reply.value("sent").toString() == cmd)
-            QToolTip::showText(QCursor::pos(), "Sent to firmware · Check the chassis lights", this);
-        else
+        lastWrite.start();
+        if (reply.value("sent").toString() != cmd) {
+            runningEffect.clear();
+            pendingLight = false;
+            stopLight->setEnabled(false);
+            update();
             QMessageBox::warning(this, "AlienFX", reply.value("error").toString(
                 "Lighting request unconfirmed. Check the Aurora service and driver."));
+            return;
+        }
+        sentColor = next;
+        sentMask = mask;
+        if (pendingLight || animated(runningEffect))
+            lightTimer.start(550);
+        else
+            QToolTip::showText(QCursor::pos(), "Sent to firmware · Check the chassis lights", this);
+        update();
     };
     connect(socket, &QLocalSocket::connected, this, [socket, cmd] {
         socket->write(cmd.toLatin1() + "\n");
@@ -508,7 +591,11 @@ void Dashboard::sendChassisColor()
     });
     connect(socket, &QLocalSocket::errorOccurred, this, [finish] { finish({}); });
     QTimer::singleShot(12000, socket, [finish] { finish({}); });
+#ifdef AURORA_TEST_DASHBOARD
+    socket->connectToServer(qEnvironmentVariable("OUTPUT") + "/test.sock");
+#else
     socket->connectToServer("/run/aurora-r6.sock");
+#endif
 }
 
 void Dashboard::lighting()
@@ -575,7 +662,7 @@ void Dashboard::chooseEffect()
 void Dashboard::applyRGB()
 {
     if (nativeSelected) {
-        sendChassisColor();
+        startLighting();
         return;
     }
     if (rgbDevice.isEmpty()) {
@@ -840,6 +927,11 @@ void Dashboard::paintEvent(QPaintEvent *event)
 
         icon(47, 534, 36, 39, 46, 534);
         text({91, 531, 300, 42}, "AlienFX Lighting", 24, white, true);
+        if (stopLight->isEnabled()) {
+            text({297, 534, 159, 36}, runningEffect, 16, cyan, true, true);
+            box({466, 534, 117, 36});
+            text({466, 534, 117, 36}, "Stop", 16, white, true, true);
+        }
         sprite({62, 581, 185, 287}, {62, 581, 185, 287});
         QPainterPath lights;
         lights.moveTo(108, 613);
@@ -851,7 +943,7 @@ void Dashboard::paintEvent(QPaintEvent *event)
         lights.moveTo(114, 738);
         lights.lineTo(194, 738);
         for (int w : {14, 7, 3}) {
-            QColor color = chosen;
+            QColor color = stopLight->isEnabled() && sentColor.isValid() ? sentColor : chosen;
             color.setAlpha(w == 3 ? 255 : 25);
             p.setPen(QPen(color, w));
             p.drawPath(lights);
@@ -886,7 +978,7 @@ void Dashboard::paintEvent(QPaintEvent *event)
         p.fillRect(-32, -32, 64, 64, val);
         p.drawEllipse(QPointF(-32 + 64 * chosen.saturationF(), 32 - 64 * chosen.valueF()), 4, 4);
         p.restore();
-        if (effect == "Breathing" || effect == "Rainbow" || effect == "Spectrum")
+        if (animated(effect))
             text({469, 719, 119, 31}, "Speed " + pct(speed), 15, ice, false, true);
         text({472, 676, 118, 36}, chosen.name().toUpper(), 16, ice, true, true);
         for (int i = 0; i < 8; i++) {
@@ -898,7 +990,7 @@ void Dashboard::paintEvent(QPaintEvent *event)
         box({283, 807, 152, 43});
         text({283, 807, 152, 43}, effect + "   ⌄", 16, white, false, true);
         box({445, 807, 136, 43}, true);
-        text({445, 807, 136, 43}, rgbDevice.isEmpty() ? "Find devices" : "Apply color", 16, white,
+        text({445, 807, 136, 43}, rgbDevice.isEmpty() ? "Find devices" : nativeSelected && animated(effect) ? "Apply effect" : "Apply color", 16, white,
              true, true);
     }
     if (dirty({642, 526, 546, 350})) {

@@ -3,6 +3,8 @@
 #include "../app/src/fanpanel.h"
 #include <QtTest/QTest>
 #include <cassert>
+#include <QLocalServer>
+#include <QLocalSocket>
 
 QString readValue(const QString &) { return {}; }
 QString runCommand(const QString &, const QStringList &)
@@ -120,5 +122,48 @@ int main(int argc, char **argv)
     click("Apply to selected");
     QTest::qWait(350);
     check(output("rgb") == "--device Test Chassis --color ff2848");
+    QLocalServer server;
+    check(server.listen(dir.filePath("test.sock")));
+    QList<QByteArray> sent;
+    QObject::connect(&server, &QLocalServer::newConnection, [&] {
+        auto *client = server.nextPendingConnection();
+        QObject::connect(client, &QLocalSocket::readyRead, client, [&, client] {
+            if (!client->canReadLine())
+                return;
+            sent << client->readLine().trimmed();
+            client->write("{\"sent\":\"" + sent.last() + "\"}\n");
+        });
+        QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
+    });
+    check(QFile(dir.filePath("alienfx")).open(QIODevice::WriteOnly));
+    view.sample({});
+    auto select = [&](QString buttonName, QString item) {
+        QTimer::singleShot(20, [item] {
+            auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            if (menu)
+                for (auto *action : menu->actions())
+                    if (action->text() == item) {
+                        action->trigger();
+                        menu->close();
+                        return;
+                    }
+            qFatal("Missing menu item");
+        });
+        click(buttonName);
+    };
+    select("Select a lighting", "Aurora R6 chassis");
+    for (QString name : {"Breathing", "Pulsing", "Blinking", "Spectrum"}) {
+        select("Lighting mode", name);
+        click("Apply to selected");
+        check(button("Stop animation")->isEnabled());
+        QTest::qWait(1900);
+        check(sent.size() >= 2 && sent.first() != sent.last());
+        for (const auto &cmd : sent)
+            check(cmd.startsWith("rgb 7 ") && cmd.size() == 12);
+        click("Stop animation");
+        QTest::qWait(700);
+        check(sent.last() == "rgb 7 ff2848");
+        sent.clear();
+    }
     qInfo() << "Dashboard smoke test passed";
 }

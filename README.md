@@ -160,6 +160,10 @@ Check that all three units report `active`. You can also launch **Remade for Lin
 
 On Home, choose **Aurora R6 · All zones** or select an individual numbered zone. Choose **Static**, pick a colour and click **Apply color**. **Off** sends black. The firmware uses 15 levels per channel, so nearby colours can look identical. Changes are temporary and may reset after sleep or reboot. The preview shows the requested colour. The firmware acknowledges delivery without reporting the actual LED colour.
 
+For an animation, select **Breathing** for a gradual fade, **Pulsing** for a bright beat with a fading tail, **Blinking** for alternating on and off, or **Spectrum** to cycle through hues. Click **Speed**, then **Apply effect**. Speed ranges from 0% (slowest) to 100% (fastest). **Stop** returns the active zones to the base colour.
+
+The dashboard runs one chassis animation at a time and can stay minimized. Closing it ends animation updates and may leave the last colour displayed. Stop the effect first to leave a steady colour. The lighting service accepts up to two updates per second, so faster fades can show visible steps. The chassis illustration reflects the last acknowledged colour during animation.
+
 The R6 chassis uses the same WMI driver as cooling. OpenRGB remains optional for other devices.
 
 ## Fan controls and configuration
@@ -270,7 +274,7 @@ The separate [live preset procedure](docs/chassis-control.md#validation) changes
 
 ## Roadmap
 
-- Map the three lighting zones, verify further colours and develop lighting effects.
+- Map the three lighting zones, verify further colours and refine animated transitions.
 - Expand hardware detection, sensor coverage and testing across Alienware models.
 - Refine automatic fan curves and thermal management using hardware observations.
 - Improve performance, stability and recovery across suspend, resume and service restarts.

@@ -52,7 +52,16 @@ class Dashboard final : public QWidget
     QColor chosen{"#00dcff"};
     bool nativeAvailable = false, nativeSelected = false, sendingColor = false;
     void selectChassis();
-    void sendChassisColor();
+    void startLighting();
+    void advanceLighting();
+    void stopLighting();
+    QTimer lightTimer;
+    QElapsedTimer lightClock, lastWrite;
+    QString runningEffect;
+    QColor baseColor, sentColor;
+    int lightMask = 7, lightSpeed = 50, sentMask = 0;
+    bool pendingLight = false;
+    QPushButton *stopLight{};
     QString rgbDevice, effect = "Direct";
     QStringList devices, effects{"Direct"}, zones;
     int zone = -1;
