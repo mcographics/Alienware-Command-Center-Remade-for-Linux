@@ -78,7 +78,7 @@ jobs:
 
   rpm:
     runs-on: ubuntu-24.04
-    container: fedora:latest
+    container: fedora:44
     steps:
       - uses: actions/checkout@v4
       - name: Install RPM build tools
