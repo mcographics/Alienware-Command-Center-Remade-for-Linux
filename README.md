@@ -1,6 +1,6 @@
-# Alienware Command Center
+# Alienware Command Center (AWCC) — Remade for Linux
 
-### Remade for Linux — Built for the Community
+### Open-source Alienware Aurora R6 fan control and hardware monitoring — Built for the Community
 
 ![Alienware Command Center Remade for Linux banner](docs/banner.png)
 
@@ -9,7 +9,7 @@
 [![Verified on Aurora R6](https://img.shields.io/badge/tested_on-Aurora_R6-006e90)](#hardware-compatibility)
 [![GitHub issues](https://img.shields.io/github/issues/mcographics/Alienware-Command-Center-Remade-for-Linux)](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/issues)
 
-Monitor temperatures, track fan speeds and control the **front intake and top exhaust** of an Alienware Aurora R6 from a native Linux desktop app. A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
+An unofficial, native Linux alternative to Alienware Command Center (AWCC) for Alienware Aurora R6 desktops, developed on Nobara Linux. Monitor CPU and GPU temperatures, track fan RPM, configure automatic fan curves and control the **front intake and top exhaust** from a Qt 6 desktop app. RPM, DEB and AppImage dashboard packages are available on [GitHub Releases](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases). A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
 
 > [!IMPORTANT]
 > This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. Independent fan curves require the matching dashboard, services and driver 0.6.0. Native lighting is unavailable in packages through v0.5.6.
