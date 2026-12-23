@@ -1,5 +1,6 @@
 // Offscreen dashboard smoke test. Never run a system profile or RGB command.
 #include "../app/src/dashboard.h"
+#include "../app/src/vrtemperature.h"
 #include "../app/src/fanpanel.h"
 #include <QtTest/QTest>
 #include <cassert>
@@ -47,6 +48,24 @@ int main(int argc, char **argv)
         if (!ok)
             qFatal("Dashboard check failed");
     };
+    const QString chip = dir.filePath("hwmon/hwmon3");
+    const QString zone = dir.filePath("thermal/thermal_zone1");
+    check(QDir().mkpath(chip) && QDir().mkpath(zone));
+    auto sensor = [&](QString path, QByteArray value) {
+        QFile file(path);
+        check(file.open(QIODevice::WriteOnly) && file.write(value) == value.size());
+    };
+    sensor(chip + "/temp1_label", "VRAM");
+    sensor(chip + "/temp1_input", "62000");
+    check(!VrTemperature::scan(dir.path()).hottest);
+    sensor(chip + "/temp1_label", "CPU VRM");
+    check(VrTemperature::scan(dir.path()).hottest == 62000);
+    sensor(zone + "/type", "VR_MOS");
+    sensor(zone + "/temp", "70500");
+    check(VrTemperature::scan(dir.path()).hottest == 70500);
+    sensor(chip + "/temp1_fault", "1");
+    sensor(zone + "/temp", "N/A");
+    check(!VrTemperature::scan(dir.path()).hottest);
     check(!button("Max Speed")->isEnabled());
     FanPanel controls;
     controls.resize(535, 456);

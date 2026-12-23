@@ -1,5 +1,6 @@
 #include "dashboard.h"
 #include "fanpanel.h"
+#include "vrtemperature.h"
 #include <QApplication>
 #include <QChart>
 #include <QChartView>
@@ -377,6 +378,10 @@ int main(int argc, char *argv[])
     auto *ramReading = new QLabel("Unavailable");
     ramReading->setObjectName("reading");
     ramLayout->addWidget(ramReading);
+    ramLayout->addWidget(new QLabel("VR TEMPERATURE"));
+    auto *vrReading = new QLabel("Unavailable");
+    vrReading->setObjectName("reading");
+    ramLayout->addWidget(vrReading);
 
     specs->addWidget(ramCard, 3);
     for (auto *card : {cpuCard, gpuCard, ramCard})
@@ -506,6 +511,12 @@ int main(int argc, char *argv[])
         cpuDetails->clear();
         ramReading->setText("Unavailable");
 
+        const auto vr = VrTemperature::scan();
+        vrReading->setText(vr.hottest ? QString("%1 °C").arg(*vr.hottest / 1000., 0, 'f', 1)
+                                      : QString("Unavailable"));
+        vrReading->setToolTip(vr.hottest ? "Highest labelled voltage regulator temperature\n" +
+                                               vr.sources.join("\n")
+                                         : "No readable voltage regulator temperature reported by Linux.");
         QStringList ramReadings;
 
         QString rootSource = runCommand("findmnt", {"-n", "-o", "SOURCE", "/"});
