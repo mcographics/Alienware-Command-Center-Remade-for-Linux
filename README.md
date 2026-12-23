@@ -111,7 +111,9 @@ chmod +x ./aurora-r6-driver-VERSION-x86_64.AppImage
 ./aurora-r6-driver-VERSION-x86_64.AppImage
 ~~~
 
-Package installation does not load a kernel module. For fan control, clone the source repository, build the module for the running kernel, and follow the one-time setup steps below. Do not use a module from a different kernel release.
+Package installation does not load a kernel module. For fan control and native lighting, use the matching release source and follow the hardware setup steps below. If upgrading from driver 0.4.0, first follow **Return to stock operation** under Troubleshooting and reboot to unload the older driver. Then build and install driver 0.5.0 for your running kernel.
+
+All three packages include default tower artwork. If you have the original 1024 × 526 Aurora R6 AlienFX two-view PNG, place it at `~/.local/share/aurora-r6-driver/aurora-r6.png` (or under `$XDG_DATA_HOME/aurora-r6-driver/`) and reopen the dashboard to use both official views.
 
 ### 1. Build and try the dashboard
 

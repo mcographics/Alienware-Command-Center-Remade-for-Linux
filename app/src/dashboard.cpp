@@ -71,6 +71,13 @@ QString textField(QString source, QString pattern)
 
 Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora.png")
 {
+    if (r6Views.isNull()) {
+        const auto path = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+                          + "/aurora-r6-driver/aurora-r6.png";
+        QImageReader image(path, "png");
+        if (image.size() == QSize(1024, 526))
+            r6Views = QPixmap::fromImage(image.read());
+    }
     // Render the reference's line icons as translucent glyphs on any panel.
     auto glyphs = art.toImage().convertToFormat(QImage::Format_ARGB32);
     for (int y = 0; y < glyphs.height(); ++y) {
