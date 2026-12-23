@@ -95,6 +95,24 @@ If the identifiers differ, skip the driver and service installation. You can sti
 
 Install these dependencies through your distribution. Package names vary. The project builds from source and uses Linux interfaces directly. No Windows driver bundle, firmware dump or Windows compatibility layer is required.
 
+### Install a release package
+
+Download the current [RPM, DEB or AppImage from GitHub Releases](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest). The RPM and DEB install the dashboard and place the driver sources and setup files under `/usr/share/aurora-r6-driver`. The AppImage bundles the Qt desktop runtime. Each format provides the same dashboard.
+
+~~~bash
+# Debian or Ubuntu
+sudo apt install ./aurora-r6-driver_VERSION_x86_64.deb
+
+# Fedora, Nobara or another RPM based distribution
+sudo dnf install ./aurora-r6-driver-VERSION-1.x86_64.rpm
+
+# AppImage
+chmod +x ./aurora-r6-driver-VERSION-x86_64.AppImage
+./aurora-r6-driver-VERSION-x86_64.AppImage
+~~~
+
+Package installation does not load a kernel module. For fan control, clone the source repository, build the module for the running kernel, and follow the one-time setup steps below. Do not use a module from a different kernel release.
+
 ### 1. Build and try the dashboard
 
 Run the commands in Bash as your regular desktop user. Keep the same project directory for subsequent steps.

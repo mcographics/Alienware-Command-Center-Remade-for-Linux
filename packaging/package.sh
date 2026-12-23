@@ -26,10 +26,10 @@ install -D -m 0644 "$root/r6_policy.h" "$work/root/usr/share/aurora-r6-driver/r6
 install -D -m 0644 "$root/Makefile" "$work/root/usr/share/aurora-r6-driver/Makefile"
 cp -a "$root/backend" "$work/root/usr/share/aurora-r6-driver/backend"
 
-version=$(sed -n 's/.*VERSION \([0-9][0-9.]*\) LANGUAGES.*/\1/p' "$root/app/CMakeLists.txt")
+version=${PACKAGE_VERSION:-$(sed -n 's/.*VERSION \([0-9][0-9.]*\) LANGUAGES.*/\1/p' "$root/app/CMakeLists.txt")}
 arch=$(uname -m)
 case "$arch" in x86_64) arch=x86_64;; aarch64) arch=aarch64;; *) echo "Unsupported architecture: $arch" >&2; exit 1;; esac
-if command -v dpkg-deb >/dev/null; then
+if [[ ${BUILD_DEB:-auto} != 0 ]] && command -v dpkg-deb >/dev/null; then
     pkg="$work/deb"
     cp -a "$work/root/." "$pkg/"
     install -d "$pkg/DEBIAN"
@@ -46,7 +46,7 @@ EOF
     dpkg-deb --root-owner-group --build "$pkg" "$out/aurora-r6-driver_${version}_${arch}.deb"
 fi
 
-if command -v rpmbuild >/dev/null; then
+if [[ ${BUILD_RPM:-auto} != 0 ]] && command -v rpmbuild >/dev/null; then
     top="$work/rpm"; mkdir -p "$top"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
     tar -C "$work/root" -czf "$top/SOURCES/payload.tar.gz" .
     cat >"$top/SPECS/aurora-r6-driver.spec" <<EOF

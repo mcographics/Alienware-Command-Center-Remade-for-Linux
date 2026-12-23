@@ -22,10 +22,18 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools dpkg-dev python3
+          sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools qt6-qpa-plugins dpkg-dev python3
       - name: Build native package
         shell: bash
-        run: bash packaging/package.sh dist
+        run: PACKAGE_VERSION="${GITHUB_REF_NAME#v}" BUILD_RPM=0 bash packaging/package.sh dist
+      - name: Smoke test DEB package
+        run: |
+          mkdir /tmp/aurora-deb
+          dpkg-deb --extract dist/*.deb /tmp/aurora-deb
+          set +e
+          QT_QPA_PLATFORM=offscreen timeout 8s /tmp/aurora-deb/usr/bin/aurora-thermal-control
+          status=$?
+          if [ "$status" -ne 124 ]; then echo "DEB application exited early with $status"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: packages-${{ matrix.os }}
@@ -39,7 +47,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools libfuse2 imagemagick
+          sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools qt6-qpa-plugins libfuse2 imagemagick
       - name: Download AppImage tools
         run: |
           curl -fL https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -o /tmp/linuxdeploy
@@ -54,8 +62,14 @@ jobs:
           DESTDIR="$PWD/appimage-root" cmake --install build
           convert app/resources/aurora.png -gravity west -crop 724x724+0+0 +repage -resize 512x512 appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png
           sed 's|^Icon=.*|Icon=aurora-r6|' app/resources/remade-for-linux.desktop > appimage-root/usr/share/applications/remade-for-linux.desktop
-          /tmp/linuxdeploy --appdir appimage-root --executable appimage-root/usr/bin/aurora-thermal-control --desktop-file appimage-root/usr/share/applications/remade-for-linux.desktop --icon-file appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png --plugin qt --output appimage
+          EXTRA_PLATFORM_PLUGINS=libqoffscreen.so /tmp/linuxdeploy --appdir appimage-root --executable appimage-root/usr/bin/aurora-thermal-control --desktop-file appimage-root/usr/share/applications/remade-for-linux.desktop --icon-file appimage-root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png --plugin qt --output appimage
           mv ./*.AppImage "dist/aurora-r6-driver-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+      - name: Smoke test AppImage launch
+        run: |
+          set +e
+          QT_QPA_PLATFORM=offscreen timeout 8s "dist/aurora-r6-driver-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+          status=$?
+          if [ "$status" -ne 124 ]; then echo "AppImage exited early with $status"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: packages-appimage
@@ -70,7 +84,16 @@ jobs:
       - name: Install RPM build tools
         run: dnf install -y gcc-c++ make cmake qt6-qtbase-devel qt6-qtcharts-devel rpm-build python3 tar gzip
       - name: Build RPM
-        run: bash packaging/package.sh dist
+        run: PACKAGE_VERSION="${GITHUB_REF_NAME#v}" BUILD_DEB=0 bash packaging/package.sh dist
+      - name: Smoke test RPM package
+        run: |
+          dnf install -y cpio
+          mkdir -p /tmp/aurora-rpm
+          rpm2cpio dist/*.rpm | (cd /tmp/aurora-rpm && cpio -idmu)
+          set +e
+          QT_QPA_PLATFORM=offscreen timeout 8s /tmp/aurora-rpm/usr/bin/aurora-thermal-control
+          status=$?
+          if [ "$status" -ne 124 ]; then echo "RPM application exited early with $status"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: packages-fedora
@@ -78,7 +101,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: packages
+    needs: [packages, rpm, appimage]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
