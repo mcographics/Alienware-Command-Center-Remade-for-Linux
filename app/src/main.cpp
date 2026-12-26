@@ -1,3 +1,4 @@
+#include "desktop.h"
 #include "updater.h"
 #include "dashboard.h"
 #include "fanpanel.h"
@@ -163,8 +164,11 @@ int main(int argc, char *argv[])
 
     app.setStyle("Fusion");
     app.setStyleSheet(readValue(":/resources/neon.qss"));
+    app.setApplicationDisplayName("Alienware Command Center");
+    DesktopWindow window(app.arguments().contains("--snapshot"));
+    const bool hidden = window.startHidden();
     std::unique_ptr<QSplashScreen> splash;
-    if (!app.arguments().contains("--snapshot")) {
+    if (!hidden && !app.arguments().contains("--snapshot")) {
         QPixmap logo(548, 188);
         logo.fill(QColor("#020d15"));
         QPainter paint(&logo);
@@ -185,11 +189,10 @@ int main(int argc, char *argv[])
         splash->show();
         app.processEvents();
     }
-    QMainWindow window;
-    app.setApplicationDisplayName("Alienware Command Center");
     window.setWindowTitle(app.applicationDisplayName());
     auto *pages = new QStackedWidget;
     auto *home = new Dashboard;
+    home->openSettings = [&window] { window.settingsDialog(); };
     if (!app.arguments().contains("--snapshot")) {
         auto *updates = new Updater(&window);
         home->checkUpdates = [updates] { updates->check(true); };
@@ -793,7 +796,8 @@ int main(int argc, char *argv[])
     refresh();
     if (app.arguments().contains("--snapshot"))
         window.resize(app.arguments().contains("--compact") ? QSize(1050, 600) : QSize(1510, 850));
-    window.show();
+    if (!hidden)
+        window.show();
     if (splash) {
         splash->finish(&window);
         splash.reset();

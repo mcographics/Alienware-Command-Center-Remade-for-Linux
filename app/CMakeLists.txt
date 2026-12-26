@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(AuroraThermalControl VERSION 0.7.3 LANGUAGES CXX)
+project(AuroraThermalControl VERSION 0.7.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,6 +10,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Charts Network)
 
 add_executable(aurora-thermal-control
     src/main.cpp
+    src/desktop.cpp
     src/updater.cpp
     src/dashboard.cpp
     src/dashboard.h
@@ -32,6 +33,9 @@ if(AURORA_UI_TESTS)
     target_link_libraries(updater-test PRIVATE Qt6::Widgets Qt6::Network)
     add_test(NAME updater COMMAND updater-test)
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(desktop-test ../tests/desktop.cpp src/desktop.cpp)
+    target_link_libraries(desktop-test PRIVATE Qt6::Widgets Qt6::Test)
+    add_test(NAME desktop COMMAND desktop-test -platform offscreen --autostart)
     add_executable(dashboard-test ../tests/dashboard.cpp src/dashboard.cpp src/fanpanel.cpp)
     target_compile_definitions(dashboard-test PRIVATE AURORA_TEST_DASHBOARD)
     target_link_libraries(dashboard-test PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)

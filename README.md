@@ -178,6 +178,12 @@ The R6 chassis uses the same WMI driver as cooling. The dashboard controls the t
 
 **Desktop icon.** The launcher, taskbar and window switcher use the same alien-head design. If your desktop has cached an older shortcut, refresh its application menu and re-pin Alienware Command Center. Portable AppImages may require desktop integration for a persistent launcher.
 
+## Startup and system tray
+
+Open **Settings** in the dashboard header. **Start Alienware Command Center at login** adds a desktop autostart entry for your account. **Minimize to the system tray** hides the window from the taskbar when minimized. Click the alien icon to restore it, or use its menu to quit. With both options enabled, the dashboard starts hidden at login when a tray is available. Keep portable AppImages in the same location or save Settings again after moving them.
+
+**Restore the saved fan mode at Linux startup** controls whether systemd starts the cooling service at boot. This change requires administrator approval and leaves the current session alone. With boot startup disabled, opening the dashboard can still start the service through its socket. The service automatically saves verified selections. Firmware checks and any F1 warning happen before Linux can control the fans.
+
 ## Dashboard updates
 
 Starting with **0.7.0**, open **? → Check for updates** or **System information**. The dashboard checks this repository’s latest stable GitHub release at most once per day while running. A manual check works at any time. Uncheck **Check GitHub daily for stable updates** to turn off background checks. Snapshot runs never contact GitHub. Older versions need one manual upgrade.

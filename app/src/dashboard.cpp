@@ -129,6 +129,10 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
     hit(navigationRect(2), "Thermals and history", [this] { details(true); });
     hit(navigationRect(3), "Performance profiles", [this] { profileMenu(); });
     hit(navigationRect(4), "System telemetry", [this] { details(false); });
+    hit({1440, 73, 204, 48}, "Settings", [this] {
+        if (openSettings)
+            openSettings();
+    });
     hit({1595, 14, 49, 43}, "About the dashboard", [this] { info(); });
     for (int i = 0; i < 3; i++) {
         profileButtons[i] =
@@ -714,6 +718,10 @@ void Dashboard::paintEvent(QPaintEvent *event)
         p.drawEllipse(QPoint(1377, 34), 5, 5);
         text({1393, 11, 197, 44}, connected ? "Driver connected" : "Driver offline", 18, ice);
         icon(1467, 13, 33, 33, 1602, 17);
+        p.setBrush(QColor("#07202e"));
+        p.setPen(QPen(QColor("#205069"), 1));
+        p.drawRoundedRect(QRectF(1441, 74, 202, 46), 8, 8);
+        text({1440, 73, 204, 48}, "Settings", 18, ice, true, true);
         line(0, 130, 1671, 130);
         const QStringList nav{"Home", "AlienFX", "Thermals", "Performance", "System"};
         const QRect navIcons[] = {{478, 81, 33, 31},

@@ -48,6 +48,10 @@ int main(int argc, char **argv)
         if (!ok)
             qFatal("Dashboard check failed");
     };
+    bool settingsOpened = false;
+    view.openSettings = [&] { settingsOpened = true; };
+    click("Settings");
+    check(settingsOpened);
     const QString chip = dir.filePath("hwmon/hwmon3");
     const QString zone = dir.filePath("thermal/thermal_zone1");
     check(QDir().mkpath(chip) && QDir().mkpath(zone));
