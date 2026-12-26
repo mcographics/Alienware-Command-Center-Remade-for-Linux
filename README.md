@@ -350,3 +350,41 @@ Respect those terms when redistributing the covered components. Third-party depe
 This is an independent, unofficial, community-developed application. It is not affiliated with, endorsed by or supported by Dell Technologies or Alienware. Alienware and AlienFX are trademarks of their respective owners.
 
 Changing cooling behaviour can cause overheating, instability or hardware damage. Monitor temperatures and fan rotation when changing settings, especially under load. Use manual duty controls responsibly. If cooling appears inadequate, stop the workload, request **Restore Auto** and verify recovery. Shut down the system if temperatures continue to rise or cooling cannot be confirmed.
+
+<!-- ADAPTIVE-AUTO-START -->
+
+## Adaptive Auto — v0.8.0
+
+Temperature-targeted chassis cooling with real-time thermal monitoring.
+
+| Feature | Specification |
+|---|---|
+| Temperature presets | 38°C, 45°C, 50°C |
+| Custom temperature target | 38–60°C |
+| Supported chassis fan duty | 45%, 50%, 60%, 75%, 100% |
+| Cooling reduction interval | 10 seconds per level |
+| Emergency cooling demand | 100% |
+| NVMe thermal protection | Enabled when configured |
+| Firmware Auto recovery | Supported |
+
+Adaptive Auto adjusts chassis cooling demand according to CPU
+temperature while retaining independent system thermal protection.
+
+Actual fan speeds may exceed CPU cooling demand when other
+components require additional cooling.
+
+### Downloads
+
+Visit the [GitHub Releases](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases)
+page for available RPM, DEB and AppImage packages.
+
+The AppImage is a portable graphical frontend. Hardware control
+requires the compatible kernel module and installed cooling backend.
+
+### Validation
+
+The v0.8.0 development build passed 34 Python regression tests
+and three Qt regression tests. Physical Adaptive Auto hardware
+validation remains pending.
+
+<!-- ADAPTIVE-AUTO-END -->

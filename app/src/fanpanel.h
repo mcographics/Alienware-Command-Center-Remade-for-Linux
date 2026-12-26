@@ -18,6 +18,9 @@ class FanPanel final : public QFrame
     QButtonGroup *modes;
     QStackedWidget *editor;
     QComboBox *duty[3];
+    QSlider *targetSlider;
+    QSpinBox *targetBox;
+    QLabel *adaptiveStatus;
     QSpinBox *threshold[5][3];
     QCheckBox *gpuEnabled;
     QLabel *gpuStatus;

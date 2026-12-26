@@ -77,7 +77,41 @@ int main(int argc, char **argv)
     controls.show();
     view.openControl = [&](int mode) { controls.select(mode); };
     view.openControl(0);
-    check(controls.request() == "auto");
+    check(controls.request() == "adaptive 45");
+
+    QSlider *targetSlider = nullptr;
+
+    for (auto *slider : controls.findChildren<QSlider *>())
+        if (slider->accessibleName() == "CPU temperature target")
+            targetSlider = slider;
+
+    check(targetSlider != nullptr);
+    check(targetSlider->minimum() == 38);
+    check(targetSlider->maximum() == 60);
+
+    for (int target : {38, 45, 50, 60}) {
+        targetSlider->setValue(target);
+        check(controls.request() ==
+              QString("adaptive %1").arg(target));
+    }
+
+    for (int target : {38, 45, 50}) {
+        bool found = false;
+
+        for (auto *button : controls.findChildren<QPushButton *>()) {
+            if (button->text() == QString::number(target) + "°C") {
+                button->click();
+                found = true;
+                break;
+            }
+        }
+
+        check(found);
+        check(controls.request() ==
+              QString("adaptive %1").arg(target));
+    }
+
+    targetSlider->setValue(45);
     view.openControl(1);
     check(controls.request() == "manual 50 50");
     for (auto *slider : controls.findChildren<QSlider *>())
@@ -138,7 +172,7 @@ int main(int argc, char **argv)
     int preset = -1;
     view.preset = [&](int index) { preset = index; };
     view.serviceStatus("auto", "", true);
-    click("Auto Curve");
+    click("Adaptive Auto");
     check(preset == 0);
     click("50% Duty");
     check(preset == 1);
