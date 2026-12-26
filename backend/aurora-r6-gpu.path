@@ -1,0 +1,6 @@
+[Unit]
+Description=Start Aurora GPU monitoring when the NVIDIA driver is ready
+PartOf=aurora-r6.service
+
+[Path]
+PathExists=/dev/nvidiactl

@@ -57,6 +57,17 @@ class Device:
 
 
 class Backend(unittest.TestCase):
+    def test_preset_cutoffs(self):
+        hw = svc.Hardware.__new__(svc.Hardware)
+        hw.package = hw.hwmon = Path(".")
+        for cpu, case, reason in [(126000, 35000, "Invalid"), (74000, 60000, "below 60"),
+                                  (0, 35000, "Invalid")]:
+            with patch.object(svc, "read", side_effect=[80000, 100000, cpu, case]):
+                with self.assertRaisesRegex(OSError, reason):
+                    hw.thermal()
+        with patch.object(svc, "read", side_effect=[80000, 100000, 83000, 59999]):
+            self.assertEqual(hw.thermal(), (80000, 100000, 83000, 59999))
+
     def test_input(self):
         for bad in ["fixed 0", "fixed 59", "max", "keep", "auto\nkeep", "manual 45 0",
                     "curve 51 52 68 38 42 46", "curve 51 59 68 38 42 47",

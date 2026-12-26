@@ -212,6 +212,8 @@ def raised_mode(mode, duties, cpu, case, gpu=0):
         return mode
     if kind != "curve":
         a, b = (int(fields[0]), int(fields[-1]))
+        if a >= floors[0] and b >= floors[1]:
+            return mode
         return f"manual {max(a, floors[0])} {max(b, floors[1])}"
     nodes = list(map(int, fields[:12]))
     if len(nodes) == 6:
@@ -260,8 +262,10 @@ class Hardware:
         critical = int(read(self.package / "temp1_crit"))
         cpu, case = (int(read(self.hwmon / f"temp{i}_input")) for i in (1, 2))
         if not (0 < package <= 125000 and 65000 <= critical <= 125000
-                and 0 < cpu < 75000 and 0 < case < 60000):
-            raise OSError("Temperature outside driver operating envelope")
+                and 0 < cpu <= 125000 and 0 < case <= 125000):
+            raise OSError("Invalid CPU or case temperature reading")
+        if case >= 60000:
+            raise OSError(f"Case {case/1000:g} °C at cutoff. Retry below 60 °C.")
         return package, critical, cpu, case
 
     def lighting(self, cmd):

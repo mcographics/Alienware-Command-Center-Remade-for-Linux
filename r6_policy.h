@@ -55,7 +55,7 @@ static inline int r6_target(const struct r6_policy *p, int fan, int cpu,
     const int *ct, *at;
     int k;
 
-    if (cpu <= 0 || cpu >= 75 || ambient <= 0 || ambient >= 60 ||
+    if (cpu <= 0 || cpu > 125 || ambient <= 0 || ambient >= 60 ||
         fan < 0 || fan > 1 || !r6_valid_policy(p))
         return -1;
     if (cpu >= 68 || ambient >= 46 ||

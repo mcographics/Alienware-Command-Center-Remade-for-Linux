@@ -12,11 +12,11 @@
 An unofficial, native Linux alternative to Alienware Command Center (AWCC) for Alienware Aurora R6 desktops, developed on Nobara Linux. Monitor CPU and GPU temperatures, track fan RPM, configure automatic fan curves and control the **front intake and top exhaust** from a Qt 6 desktop app. RPM, DEB and AppImage dashboard packages are available on [GitHub Releases](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases). A background service keeps the selected cooling mode running after you close the window. The CPU cooling channel stays under firmware control.
 
 > [!IMPORTANT]
-> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. Independent fan curves require the matching dashboard, services and driver 0.6.0. Native lighting is unavailable in packages through v0.5.6.
+> This independent community project currently enables fan control only on the **Aurora R6 with board 07HV66 and BIOS 1.0.23**. [Check your hardware](#hardware-compatibility) before installing. Independent fan curves require the matching dashboard, services and driver 0.6.1. Native lighting is unavailable in packages through v0.5.6.
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
-**[Version 0.7.2 release notes](docs/releases/v0.7.2.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
+**[Version 0.7.3 release notes](docs/releases/v0.7.3.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
 
 ## Table of contents
 
@@ -117,7 +117,7 @@ chmod +x ./aurora-r6-driver-VERSION-x86_64.AppImage
 ./aurora-r6-driver-VERSION-x86_64.AppImage
 ~~~
 
-Package installation does not load a kernel module. For fan control and native lighting, use the matching release source and follow the hardware setup steps below. If upgrading from driver 0.4.0, 0.5.0 or 0.5.1, first follow **Return to stock operation** under Troubleshooting and reboot to unload the older driver. Then build and install driver 0.6.0 for your running kernel.
+Package installation does not load a kernel module. For fan control and native lighting, use the matching release source and follow the hardware setup steps below. If upgrading from an earlier driver, first follow **Return to stock operation** under Troubleshooting and reboot to unload the older driver. Then build and install driver 0.6.1 for your running kernel.
 
 All three packages include both Dell Aurora R6 chassis views from AlienFX. The original artwork belongs to Dell and is excluded from the MIT license.
 
@@ -240,7 +240,7 @@ The service saves the verified mode and last curve in `/var/lib/aurora-r6/mode.j
 
 - When software takes over, the driver requests at least 60% for a five-second spin-up period.
 - At 68°C firmware CPU or 46°C case temperature, the driver requests full chassis duty even in Manual or Fixed. The service also requests full duty within 10°C of the CPU package’s reported critical temperature and maintains that override until the margin exceeds 15°C.
-- Invalid readings, firmware CPU at 75°C or above, case temperature at 60°C or above, or failed controller checks trigger an attempt to return control to firmware. These are software operating limits, not recommended operating temperatures.
+- During a preset, firmware CPU readings from 68°C through 125°C force both chassis fans to full duty. The upper bound validates sensor data and is not a safe operating target. Invalid readings, case temperature at 60°C or above, or failed controller checks trigger an attempt to return control to firmware. These are software operating limits, not recommended operating temperatures.
 - The driver checks the CPU cooling channel and never issues a pump duty command. It checks chassis rotation and controller readback before accepting continued software control.
 - The driver attempts firmware recovery if the service stops renewing its eight-second lease. It also releases control on suspend. On resume the service checks the hardware before reapplying settings.
 

@@ -390,7 +390,9 @@ void FanPanel::submit(QString config)
 {
     bool writing = config != "status";
     if (writing && config.count(' ')==15 && gpuStatus->text()=="GPU unavailable") {
-        feedback->setText("GPU unavailable. Uncheck Use GPU curve to apply the chassis curves.");
+        message = "GPU unavailable. Uncheck Use GPU curve in Thermals.";
+        feedback->setText(message);
+        availability();
         return;
     }
     if (!hardware || (writing && !online) || !expected.isEmpty())
@@ -470,7 +472,9 @@ void FanPanel::receive(QJsonObject result, bool writing)
     if (!sensors.isEmpty() && live.startsWith("curve "))
         name = QString("SYSTEM CURVE · %1 sensors").arg(sensors.size());
     status->setText(online ? "Live   ·   " + name : "Monitor only");
-    if (!error.isEmpty())
+    if (error == "Temperature outside driver operating envelope")
+        message = "Check CPU (<75 °C) and case (<60 °C) before retrying.";
+    else if (!error.isEmpty())
         message = error;
     else if (!online)
         message = "Service unavailable or access denied. Check live readings.";

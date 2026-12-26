@@ -971,9 +971,11 @@ void Dashboard::paintEvent(QPaintEvent *event)
         text({874, 532, 222, 36}, mode, 16, cyan, false, true);
         for (int i = 0; i < 3; i++) {
             int x = 590 + i * 166;
+            // Storage cooling can translate a fixed preset into per-fan duties.
+            const bool fixedPreset = activeMode == "fixed" || activeMode == "manual";
             bool active = (i == 0 && selected.startsWith("curve ") && activeMode == "curve") ||
-                          (i == 1 && selected == "fixed 50" && activeMode == "fixed") ||
-                          (i == 2 && selected == "fixed 100" && activeMode == "fixed");
+                          (i == 1 && selected == "fixed 50" && fixedPreset) ||
+                          (i == 2 && selected == "fixed 100" && fixedPreset);
             box({double(x), 588, 159, 43}, active);
             text({double(x), 588, 159, 43}, labels[i], 17,
                  presetButtons[i]->isEnabled() ? white : muted, true, true);

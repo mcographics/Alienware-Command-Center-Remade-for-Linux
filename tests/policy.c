@@ -28,7 +28,15 @@ int main(void)
     assert(r6_target(&p,0,50,36,153)==153);
     assert(r6_target(&p,0,49,36,153)==115);
     assert(r6_target(&p,0,50,42,115)==191);
-    assert(r6_target(&p,0,75,36,153)<0);
+    for (int cpu = 68; cpu <= 125; cpu++) {
+        struct r6_policy fixed = {.mode=R6_FIXED,.percent={50,50}};
+        for (int fan = 0; fan < 2; fan++) {
+            assert(r6_target(&p,fan,cpu,36,153)==255);
+            assert(r6_target(&fixed,fan,cpu,36,128)==255);
+        }
+    }
+    assert(r6_target(&p,0,126,36,153)<0);
+    assert(r6_target(&p,0,83,60,153)<0);
     assert(r6_target(&p,0,42,0,153)<0);
     for (int j=0;j<2;j++) {
         assert(r6_target(&p,j,59,35,153)==191);

@@ -26,6 +26,8 @@ class StorageTests(unittest.TestCase):
                          "curve 30 32 34 20 22 24 30 32 34 20 22 24")
         self.assertEqual(raised_mode("manual 100 45",[50,65],49000,32000),"manual 100 75")
         self.assertEqual(raised_mode(DEFAULT,[90,25],29000,18000), MAX)
+        self.assertEqual(raised_mode(MAX,[100,75],49000,32000), MAX)
+        self.assertEqual(raised_mode("fixed 50",[75,60],49000,32000),"manual 75 60")
         self.assertEqual(raised_mode("auto",[100,100],49000,32000),"auto")
 
     def test_failure_returns_to_firmware(self):

@@ -406,7 +406,7 @@ static int r6_control_step(struct r6_data *d, bool start)
 
     memset(d->cache, 0, sizeof(d->cache));
     if (!r6_cpu_unchanged() || r6_read_locked(d, 3, 5, &rpm) || rpm < 4500 ||
-        r6_read_locked(d, 2, 4, &cpu) || cpu >= 75 || !cpu ||
+        r6_read_locked(d, 2, 4, &cpu) || cpu > 125 || !cpu ||
         r6_read_locked(d, 2, 5, &ambient) || ambient >= 60 || !ambient)
         return -EIO;
 
@@ -816,7 +816,7 @@ static int r6_probe(struct wmi_device *wdev,
         return PTR_ERR(hwmon);
 
     dev_info(&wdev->dev,
-        "Aurora R6 HWMon v0.6.0 registered\n");
+        "Aurora R6 HWMon v0.6.1 registered\n");
 
     dev_info(&wdev->dev,
         "Chassis boost available on explicit request\n");
@@ -861,4 +861,4 @@ module_exit(r6_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("Alienware Aurora R6 hardware monitoring driver");
-MODULE_VERSION("0.6.0");
+MODULE_VERSION("0.6.1");

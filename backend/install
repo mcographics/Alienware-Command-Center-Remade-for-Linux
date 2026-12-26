@@ -10,7 +10,7 @@ owner=${PKEXEC_UID:-${SUDO_UID:-${1:-}}}
 base=/usr/local/libexec/aurora-r6
 module=../aurora_r6_hwmon.ko
 [[ $(modinfo -F vermagic "$module") == "$(uname -r) "* &&
-   $(modinfo -F version "$module") == 0.6.0 &&
+   $(modinfo -F version "$module") == 0.6.1 &&
    $(</sys/class/dmi/id/product_name) == 'Alienware Aurora R6' &&
    $(</sys/class/dmi/id/sys_vendor) == Alienware &&
    $(</sys/class/dmi/id/board_name) == 07HV66 &&
@@ -32,13 +32,13 @@ install -o root -g root -m 0644 gpu.py aurorad.py "$module" "$base/"
 printf '%s\n' "$owner" > /etc/aurora-r6.uid
 echo 'u aurora-r6d - "Aurora chassis service" /nonexistent /usr/sbin/nologin' | systemd-sysusers -
 [[ $(id -u aurora-r6d) != 0 && $(id -gn aurora-r6d) == aurora-r6d ]]
-install -m 0644 aurora-r6*.service /etc/systemd/system/
+install -m 0644 aurora-r6*.service aurora-r6-gpu.path /etc/systemd/system/
 sed "s/@OWNER@/$owner/" aurora-r6.socket > /etc/systemd/system/aurora-r6.socket
 if command -v restorecon >/dev/null; then
     restorecon -RF "$base" /etc/systemd/system/aurora-r6* /etc/aurora-r6.uid
 fi
 systemctl daemon-reload
-systemd-analyze verify /etc/systemd/system/aurora-r6{,-driver}.service /etc/systemd/system/aurora-r6.socket
+systemd-analyze verify /etc/systemd/system/aurora-r6{,-driver,-gpu}.service /etc/systemd/system/aurora-r6-gpu.path /etc/systemd/system/aurora-r6.socket
 if ! systemctl enable --now aurora-r6.socket aurora-r6.service; then
     journalctl --no-pager -n 25 -u aurora-r6-driver -u aurora-r6
     systemctl disable --now aurora-r6.socket aurora-r6.service
