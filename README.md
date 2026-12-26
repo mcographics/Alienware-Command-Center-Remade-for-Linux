@@ -16,7 +16,7 @@ An unofficial, native Linux alternative to Alienware Command Center (AWCC) for A
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
-**[Version 0.7.1 release notes](docs/releases/v0.7.1.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
+**[Version 0.7.2 release notes](docs/releases/v0.7.2.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
 
 ## Table of contents
 
@@ -173,6 +173,10 @@ For an animation, select **Breathing** for a gradual fade, **Pulsing** for a bri
 The dashboard runs one chassis animation at a time and can stay minimized. Closing it ends animation updates and may leave the last colour displayed. Stop the effect first to leave a steady colour. The dashboard waits at least 45 ms after each acknowledged colour change. The service increases the delay for slower firmware calls to leave time for cooling. The dashboard previews the animation continuously. The physical LEDs use 15 brightness levels per channel, so some steps may be visible.
 
 The R6 chassis uses the same WMI driver as cooling. The dashboard controls the three chassis zones directly through the Aurora service.
+
+![Alienware Command Center alien-head icon](docs/screenshots/alien-head.png)
+
+**Desktop icon.** The launcher, taskbar and window switcher use the same alien-head design. If your desktop has cached an older shortcut, refresh its application menu and re-pin Alienware Command Center. Portable AppImages may require desktop integration for a persistent launcher.
 
 ## Dashboard updates
 

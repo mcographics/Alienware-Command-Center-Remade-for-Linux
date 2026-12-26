@@ -158,6 +158,8 @@ int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     app.setApplicationVersion(AURORA_VERSION);
+    app.setDesktopFileName("remade-for-linux");
+    app.setWindowIcon(QIcon(":/resources/alien-head.png"));
 
     app.setStyle("Fusion");
     app.setStyleSheet(readValue(":/resources/neon.qss"));

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(AuroraThermalControl VERSION 0.7.1 LANGUAGES CXX)
+project(AuroraThermalControl VERSION 0.7.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +23,7 @@ target_link_libraries(aurora-thermal-control PRIVATE
     Qt6::Charts
     Qt6::Network
 )
-qt_add_resources(aurora-thermal-control "artwork" PREFIX "/" FILES resources/aurora-r6.png resources/aurora.png resources/neon.qss)
+qt_add_resources(aurora-thermal-control "artwork" PREFIX "/" FILES resources/alien-head.png resources/aurora-r6.png resources/aurora.png resources/neon.qss)
 
 option(AURORA_UI_TESTS "Build isolated dashboard smoke test" OFF)
 if(AURORA_UI_TESTS)
@@ -40,6 +40,8 @@ if(AURORA_UI_TESTS)
 endif()
 install(TARGETS aurora-thermal-control RUNTIME DESTINATION bin)
 install(FILES resources/remade-for-linux.desktop DESTINATION share/applications)
+install(FILES resources/alien-head.png DESTINATION share/icons/hicolor/512x512/apps
+        RENAME aurora-r6-command-center.png)
 
 if(AURORA_UI_TESTS)
     # Explicit opt-in executable, deliberately not a CTest target.

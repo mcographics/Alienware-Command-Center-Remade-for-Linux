@@ -13,8 +13,6 @@ DESTDIR="$work/root" cmake --install "$work/build"
 
 # The matching kernel module is optional in GUI packages. Enabling hardware
 # control always requires an administrator to build and install for that kernel.
-install -D -m 0644 "$root/app/resources/aurora.png" "$work/root/usr/share/icons/hicolor/512x512/apps/aurora-r6.png"
-sed -i 's|^Icon=.*|Icon=aurora-r6|' "$work/root/usr/share/applications/remade-for-linux.desktop"
 install -D -m 0644 "$root/LICENSE" "$work/root/usr/share/licenses/aurora-r6-driver/LICENSE"
 install -D -m 0644 "$root/LICENSES/GPL-2.0-only.txt" "$work/root/usr/share/licenses/aurora-r6-driver/GPL-2.0-only.txt"
 
@@ -82,7 +80,7 @@ cp -a payload/. %{buildroot}/
 %files
 %{_bindir}/aurora-thermal-control
 %{_datadir}/applications/remade-for-linux.desktop
-%{_datadir}/icons/hicolor/512x512/apps/aurora-r6.png
+%{_datadir}/icons/hicolor/512x512/apps/aurora-r6-command-center.png
 %{_datadir}/aurora-r6-driver
 %{_datadir}/licenses/aurora-r6-driver
 
@@ -97,15 +95,14 @@ fi
 if command -v appimagetool >/dev/null; then
     app="$work/AppDir"
     cp -a "$work/root/." "$app/"
-    install -D -m 0644 "$root/app/resources/aurora.png" "$app/aurora-r6.png"
+    cp "$app/usr/share/icons/hicolor/512x512/apps/aurora-r6-command-center.png" "$app/"
     cat >"$app/AppRun" <<'EOF'
 #!/bin/sh
 HERE=$(dirname "$(readlink -f "$0")")
 exec "$HERE/usr/bin/aurora-thermal-control" "$@"
 EOF
     chmod 0755 "$app/AppRun"
-    sed 's|^Exec=.*|Exec=aurora-thermal-control|; s|^Icon=.*|Icon=aurora-r6|' \
-        "$root/app/resources/remade-for-linux.desktop" >"$app/aurora-r6-driver.desktop"
+    cp "$app/usr/share/applications/remade-for-linux.desktop" "$app/"
     ARCH="$arch" appimagetool "$app" "$out/aurora-r6-driver-${version}-${arch}.AppImage"
 fi
 
