@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Remade for Linux
-GenericName=Aurora R6 Command Center
-Comment=Built for the Community — monitor temperatures and control chassis fans
+Name=Alienware Command Center
+GenericName=Aurora R6 Thermal Control
+Comment=Monitor temperatures, adjust fan curves and control AlienFX lighting on Linux
 Exec=aurora-thermal-control
 Icon=utilities-system-monitor
 Terminal=false

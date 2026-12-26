@@ -16,7 +16,7 @@ An unofficial, native Linux alternative to Alienware Command Center (AWCC) for A
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
-**[Version 0.7.0 release notes](docs/releases/v0.7.0.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
+**[Version 0.7.1 release notes](docs/releases/v0.7.1.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
 
 ## Table of contents
 
@@ -162,7 +162,7 @@ systemctl is-active aurora-r6-driver.service aurora-r6.socket aurora-r6.service
 "$HOME/.local/bin/aurora-thermal-control"
 ```
 
-Check that all three units report `active`. You can also launch **Remade for Linux** from the applications menu. Confirm that temperatures and RPM are updating before applying a preset. Always run the dashboard as your regular user.
+Check that all three units report `active`. You can also launch **Alienware Command Center** from the applications menu. Desktops that show a generic name may display **Aurora R6 Thermal Control**. Confirm that temperatures and RPM are updating before applying a preset. Always run the dashboard as your regular user.
 
 ### Chassis lighting
 
