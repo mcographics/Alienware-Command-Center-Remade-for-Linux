@@ -28,7 +28,7 @@ else
 fi
 install -d -o root -g root -m 0755 "$base"
 install -o root -g root -m 0755 bind-driver "$base/"
-install -o root -g root -m 0644 gpu.py aurorad.py "$module" "$base/"
+install -o root -g root -m 0644 gpu.py aurorad.py adaptive.py "$module" "$base/"
 printf '%s\n' "$owner" > /etc/aurora-r6.uid
 echo 'u aurora-r6d - "Aurora chassis service" /nonexistent /usr/sbin/nologin' | systemd-sysusers -
 [[ $(id -u aurora-r6d) != 0 && $(id -gn aurora-r6d) == aurora-r6d ]]

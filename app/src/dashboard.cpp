@@ -48,7 +48,7 @@ QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
 const QStringList ids{"balanced", "performance", "power-saver"};
 const QStringList titles{"Balanced", "Performance", "Power saver"};
 const QStringList modes{"Auto", "Manual", "Fixed", "Curve"};
-const QStringList labels{"Auto Curve", "50% Duty", "Max Speed"};
+const QStringList labels{"Adaptive Auto", "50% Duty", "Max Speed"};
 const QStringList paletteColors{"#214dff", "#00dcff", "#04ef70", "#b0ff00",
                                 "#ffb400", "#ff2848", "#f600ef", "#842bff"};
 const QString cpuPath = "/sys/devices/system/cpu/cpu0/cpufreq/";
@@ -976,12 +976,12 @@ void Dashboard::paintEvent(QPaintEvent *event)
     if (dirty(card(1, 1))) {
         icon(674, 534, 35, 37, 590, 531);
         text({635, 529, 243, 42}, "Thermals & Fans", 24, white, true);
-        text({874, 532, 222, 36}, mode, 16, cyan, false, true);
+        text({874, 532, 222, 36}, selected.startsWith("adaptive ") && (activeMode == "manual" || activeMode == "fixed") ? QString("Adaptive Auto") : mode, 16, cyan, false, true);
         for (int i = 0; i < 3; i++) {
             int x = 590 + i * 166;
             // Storage cooling can translate a fixed preset into per-fan duties.
             const bool fixedPreset = activeMode == "fixed" || activeMode == "manual";
-            bool active = (i == 0 && selected.startsWith("curve ") && activeMode == "curve") ||
+            bool active = (i == 0 && selected.startsWith("adaptive ") && fixedPreset) ||
                           (i == 1 && selected == "fixed 50" && fixedPreset) ||
                           (i == 2 && selected == "fixed 100" && fixedPreset);
             box({double(x), 588, 159, 43}, active);

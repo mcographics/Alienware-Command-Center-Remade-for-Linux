@@ -127,10 +127,56 @@ FanPanel::FanPanel()
     layout->addWidget(editor, 1);
     auto *automaticPage = new QWidget;
     auto *autoLayout = new QVBoxLayout(automaticPage);
-    autoLayout->addWidget(note("Firmware adjusts the front intake and top exhaust. The CPU cooler "
-                               "and pump always stay under firmware control."));
-    autoLayout->addWidget(note("Manual sets each chassis fan separately. Fixed links both fans. "
-                               "Curve combines CPU and case demand with enabled system sensors."));
+    autoLayout->addWidget(note(
+        "Adaptive Auto adjusts chassis airflow to maintain your CPU temperature target."));
+
+    auto *targetRow = new QHBoxLayout;
+    targetRow->addWidget(new QLabel("Temperature target"));
+
+    targetSlider = new QSlider(Qt::Horizontal);
+    targetSlider->setRange(38, 60);
+    targetSlider->setValue(45);
+    targetSlider->setAccessibleName("CPU temperature target");
+
+    targetBox = new QSpinBox;
+    targetBox->setRange(38, 60);
+    targetBox->setValue(45);
+    targetBox->setSuffix("°C");
+
+    connect(targetSlider, &QSlider::valueChanged,
+            targetBox, &QSpinBox::setValue);
+    connect(targetBox, &QSpinBox::valueChanged,
+            targetSlider, &QSlider::setValue);
+
+    targetRow->addWidget(targetSlider, 1);
+    targetRow->addWidget(targetBox);
+    autoLayout->addLayout(targetRow);
+
+    auto *targets = new QHBoxLayout;
+
+    for (int t : {38, 45, 50}) {
+        auto *button = new QPushButton(
+            QString::number(t) + "°C");
+
+        connect(button, &QPushButton::clicked,
+                this, [this, t] {
+                    targetBox->setValue(t);
+                });
+
+        targets->addWidget(button, 1);
+    }
+
+    autoLayout->addLayout(targets);
+
+    adaptiveStatus = note("Adaptive Auto inactive");
+    adaptiveStatus->setTextFormat(Qt::PlainText);
+    autoLayout->addWidget(adaptiveStatus);
+
+    autoLayout->addWidget(note(
+        "Storage and system thermal protection take priority. "
+        "CPU cooler remains firmware controlled."));
+    autoLayout->addStretch();
+
     editor->addWidget(automaticPage);
     for (int page = 1; page <= 2; page++) {
         auto *w = new QWidget;
@@ -261,7 +307,7 @@ FanPanel::FanPanel()
     feedback->setMinimumHeight(18);
     layout->addWidget(feedback);
     auto *buttons = new QHBoxLayout;
-    automatic = new QPushButton("Restore Auto");
+    automatic = new QPushButton("Restore Firmware Auto");
     apply = new QPushButton("Apply");
     apply->setObjectName("primary");
     buttons->addWidget(automatic);
@@ -292,7 +338,7 @@ void FanPanel::select(int mode)
     modes->button(mode)->setChecked(true);
     editor->setCurrentIndex(mode);
     apply->setText("Apply " + names[mode]);
-    feedback->setText(mode == 0 ? "Auto releases both chassis fans to firmware."
+    feedback->setText(mode == 0 ? "Choose a temperature target and apply Adaptive Auto."
                                 : "The service keeps running when this window closes.");
 }
 QString FanPanel::request() const
@@ -300,7 +346,7 @@ QString FanPanel::request() const
     auto v = [this](int n) { return duty[n]->currentData().toInt(); };
     switch (editor->currentIndex()) {
     case 0:
-        return "auto";
+        return QString("adaptive %1").arg(targetBox->value());
     case 1:
         return QString("manual %1 %2").arg(v(0)).arg(v(1));
     case 2:
@@ -373,7 +419,7 @@ void FanPanel::preset(int index)
 {
     if (index < 0 || index > 2 || !online || !hardware || !expected.isEmpty())
         return;
-    select(index == 0 ? 3 : 2);
+    select(index == 0 ? 0 : 2);
     if (index)
         duty[2]->setCurrentIndex(duty[2]->findData(index == 1 ? 50 : 100));
     QString config = request();
@@ -448,6 +494,9 @@ void FanPanel::receive(QJsonObject result, bool writing)
                 duty[i]->setCurrentIndex(duty[i]->findData(fields[i + 1].toInt()));
         } else if (fields.size() == 2 && fields.first() == "fixed")
             duty[2]->setCurrentIndex(duty[2]->findData(fields[1].toInt()));
+        if (fields.size() == 2 && fields.first() == "adaptive")
+            targetBox->setValue(fields[1].toInt());
+
         int index = names.indexOf(cmd.startsWith("curve ")    ? "Curve"
                                   : cmd.startsWith("manual ") ? "Manual"
                                   : cmd.startsWith("fixed ")  ? "Fixed"
@@ -471,6 +520,50 @@ void FanPanel::receive(QJsonObject result, bool writing)
     status->setToolTip(readings.join("\n"));
     if (!sensors.isEmpty() && live.startsWith("curve "))
         name = QString("SYSTEM CURVE · %1 sensors").arg(sensors.size());
+    if (online && cmd.startsWith("adaptive ")) {
+        const auto target = result.value("adaptive_target");
+        const auto temp = result.value("adaptive_temperature");
+        const auto demand = result.value("adaptive_duty");
+        const auto rpm = result.value("rpm").toArray();
+        const auto pwm = result.value("pwm").toArray();
+
+        name = "ADAPTIVE AUTO";
+
+        QString details = QString("Active target: %1°C")
+            .arg(cmd.section(' ', 1, 1));
+
+        if (temp.isDouble())
+            details += QString("\nCPU control temperature: %1°C")
+                .arg(temp.toDouble(), 0, 'f', 1);
+
+        if (demand.isDouble())
+            details += QString("\nCPU cooling demand: %1%")
+                .arg(demand.toInt());
+
+        if (pwm.size() >= 2) {
+            int front = qRound(pwm[0].toInt() * 100.0 / 255);
+            int top = qRound(pwm[1].toInt() * 100.0 / 255);
+
+            details += QString("\nActual duty: Front %1% | Top %2%")
+                .arg(front).arg(top);
+
+            if (demand.isDouble() &&
+                qMax(front, top) > demand.toInt() + 1)
+                details += "\nAdditional cooling demand active";
+        }
+
+        if (rpm.size() >= 3)
+            details += QString("\nFront: %1 RPM | Top: %2 RPM")
+                .arg(rpm[1].toInt()).arg(rpm[2].toInt());
+
+        if (result.value("override").toBool())
+            details += "\nEmergency thermal protection active";
+
+        adaptiveStatus->setText(details);
+    } else {
+        adaptiveStatus->setText("Adaptive Auto inactive");
+    }
+
     status->setText(online ? "Live   ·   " + name : "Monitor only");
     if (error == "Temperature outside driver operating envelope")
         message = "Check CPU (<75 °C) and case (<60 °C) before retrying.";

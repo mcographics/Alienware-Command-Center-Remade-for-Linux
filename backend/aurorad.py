@@ -10,6 +10,15 @@ import signal
 import socket
 import struct
 import time
+import importlib.util
+
+_spec = importlib.util.spec_from_file_location(
+    "aurora_adaptive",
+    Path(__file__).resolve().with_name("adaptive.py")
+)
+_adaptive = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_adaptive)
+AdaptiveCooling = _adaptive.AdaptiveCooling
 
 GUID = "A70591CE-A997-11DA-B012-B622A1EF5492"
 DEFAULT = "curve 51 59 68 38 42 46"
@@ -19,6 +28,9 @@ MAX = "fixed 100"
 
 
 def validate(value):
+    if isinstance(value, str) and re.fullmatch(
+            r"adaptive (3[89]|[45][0-9]|60)", value):
+        return value
     if value == "auto":
         return value
     if not isinstance(value, str) or not re.fullmatch(
@@ -306,6 +318,9 @@ class Controller:
         self.offset = sleep_clock()
         self.active = "auto"
         self.minimum = [45, 45]
+        self.adaptive = None
+        self.adaptive_temperature = None
+        self.adaptive_duty = None
         self.storage = self.system = None
         settings = Path("/etc/aurora-r6-nvme.json")
         if isinstance(hw, Hardware) and settings.exists():
@@ -357,6 +372,10 @@ class Controller:
         if active != "auto" or regs != [0, 0]:
             raise OSError("Firmware restoration unconfirmed")
         self.mode = self.active = "auto"
+        self.adaptive = None
+        self.adaptive_temperature = None
+        self.adaptive_duty = None
+        self.minimum = [45, 45]
         self.hot = False
 
     def fallback(self, why):
@@ -374,7 +393,37 @@ class Controller:
         margin = 15000 if self.hot else 10000
         self.hot = package >= critical-margin
         if self.hot:
+            if self.mode.startswith("adaptive "):
+                target = int(self.mode.split()[1])
+                self.adaptive = AdaptiveCooling(target)
+                self.adaptive.index = 4
+                self.adaptive_temperature = max(package, cpu) / 1000
+                self.adaptive_duty = 100
+                self.minimum = [100, 100]
             return MAX
+        if self.mode.startswith("adaptive "):
+            target = int(self.mode.split()[1])
+
+            if self.adaptive is None:
+                self.adaptive = AdaptiveCooling(target)
+                self.adaptive.index = 4
+
+            temperature = max(package, cpu) / 1000
+            self.adaptive_temperature = temperature
+            duty = self.adaptive.update(temperature)
+            self.adaptive_duty = duty
+
+            storage = self.storage.poll() if self.storage else [45, 45]
+            system = self.system.poll() if self.system else 45
+
+            self.minimum = [
+                next(level for level in PWM
+                     if level >= max(duty, storage[i], system))
+                for i in range(2)
+            ]
+
+            return f"manual {self.minimum[0]} {self.minimum[1]}"
+
         if not self.storage and not self.system:
             return self.mode
         gpu = 0
@@ -422,6 +471,10 @@ class Controller:
             if cmd == "auto":
                 self.release()
             else:
+                self.adaptive = None
+                self.adaptive_temperature = None
+                self.adaptive_duty = None
+                self.minimum = [45, 45]
                 self.mode = cmd
                 effective = self.demand()
                 self.hw.write(effective)
@@ -471,13 +524,19 @@ class Controller:
                 [0, 0] if live == "auto" else [224, 224]):
             raise OSError("Active cooling mode unconfirmed")
         readings = {}
-        if self.system and self.mode.startswith("curve ") and not self.hot:
+        if self.system and self.mode.startswith(
+                ("curve ", "adaptive ")) and not self.hot:
             readings.update(self.system.temperatures)
             if self.storage:
                 readings.update(self.storage.temperatures)
         return dict(mode=self.mode, effective=self.active, curve=self.curve,
                     temperatures=readings,
                     pwm=pwm, rpm=rpm, error=self.error,
+                    adaptive_target=(
+                        self.adaptive.target if self.adaptive else None),
+                    adaptive_temperature=self.adaptive_temperature,
+                    adaptive_duty=self.adaptive_duty,
+                    cooling_minimum=self.minimum,
                     override=self.hot or (live in ("fixed", "manual") and
                         pwm == [255,255] and self.active not in (MAX, "manual 100 100")))
 
