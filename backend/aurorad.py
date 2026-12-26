@@ -55,6 +55,178 @@ def sleep_clock():
     return time.clock_gettime(time.CLOCK_BOOTTIME) - time.monotonic()
 
 
+def storage_samples(root=Path("/sys/class/nvme")):
+    samples = {}
+    for dev in root.glob("nvme[0-9]*"):
+        hw = unique(dev.glob("hwmon*"))
+        alarm = hw / "temp1_alarm"
+        if read(dev / "state") != "live" or (alarm.exists() and int(read(alarm))):
+            raise OSError(f"{dev.name} unavailable or temperature alarm")
+        inputs = set(hw.glob("temp*_input")) | {hw / "temp1_input"}
+        values = {p.stem.split("_")[0]: int(read(p))/1000 for p in inputs}
+        if not all(0 < t <= 150 for t in values.values()):
+            raise ValueError("Invalid NVMe temperature")
+        limits = [int(read(hw / f"temp1_{key}"))/1000 for key in ("max", "crit")
+                  if (hw / f"temp1_{key}").exists()]
+        samples[read(dev / "address")] = (values, min([70] + [x for x in limits if x > 0]))
+    return samples
+
+
+class StorageCooling:
+    """Opt-in, per-slot or aggregate cooling. Never takes ownership from firmware."""
+    def __init__(self, config):
+        self.temperatures = {}
+        self.sources = config.get("fans", ["off", "off"])
+        self.steps = config.get("steps", [40, 45, 50, 55, 60, 65, 70])
+        self.hyst = config.get("hysteresis", 2)
+        if (not isinstance(self.sources, list) or len(self.sources) != 2 or
+                not all(isinstance(s, str) and s for s in self.sources) or
+                not isinstance(self.steps, list) or len(self.steps) != 7 or
+                not all(type(x) is int and 1 <= x <= 70 for x in self.steps) or
+                sorted(set(self.steps)) != self.steps or
+                type(self.hyst) is not int or not 0 <= self.hyst <= 10):
+            raise ValueError("Invalid storage cooling settings")
+        self.previous = [0, 0]
+        self.expected = set()
+        self.deadline = 0
+
+    def update(self, samples):
+        keys = {(slot, key) for slot, (values, _) in samples.items() for key in values}
+        if not keys or self.expected - keys:
+            raise OSError("NVMe sensor disappeared")
+        self.expected = keys
+        self.temperatures = {f"NVMe {slot}/{key}": temp for slot, (values, _) in samples.items()
+                             for key, temp in values.items()}
+        for fan, source in enumerate(self.sources):
+            if source == "off":
+                continue
+            readings = []
+            for slot, (values, limit) in samples.items():
+                for key, temp in values.items():
+                    if source in ("max", slot, f"{slot}/{key}"):
+                        readings.append(temp + max(0, self.steps[-1] - limit))
+            if not readings:
+                raise OSError("Assigned NVMe sensor unavailable")
+            temp = max(readings)
+            level = sum(temp >= step for step in self.steps)
+            old = self.previous[fan]
+            if level >= old:
+                self.previous[fan] = level
+            elif temp <= self.steps[old-1] - self.hyst:
+                self.previous[fan] -= 1
+        return [(25, 30, 40, 50, 65, 80, 90, 100)[i] for i in self.previous]
+
+    def poll(self):
+        now = time.monotonic()
+        if now >= self.deadline:
+            self.duties = self.update(storage_samples())
+            self.deadline = now + 2
+        return self.duties
+
+
+# Chassis demand thresholds in Celsius for 60%, 75% and 100%.
+SYSTEM_STEPS = {
+    "coretemp": (65, 75, 85),
+    "drivetemp": (40, 45, 50),
+    "acpitz": (45, 55, 65),
+    "iwlwifi": (60, 70, 80),
+    "GPU": (60, 70, 80),
+    "aurora_r6": (),  # Report only. The kernel already enforces the selected per-fan curves.
+    "memory": (55, 65, 75),
+    "other": (60, 70, 80),
+}
+
+
+def system_samples(root=Path("/sys/class/hwmon")):
+    samples = {}
+    for hw in root.glob("hwmon*"):
+        name = read(hw / "name")
+        if name == "nvme":  # Already covered by storage_samples and its per-drive limits.
+            continue
+        kind = name.split("_")[0] if name.startswith("iwlwifi_") else name
+        if kind in ("jc42", "spd5118", "ts5111"):
+            kind = "memory"
+        for path in hw.glob("temp*_input"):
+            channel = path.name.split("_")[0]
+            prefix = hw / channel
+            label = hw / (channel + "_label")
+            key = f"{name} {hw.name} {read(label) if label.exists() else channel} ({channel})"
+            temp = int(read(path)) / 1000
+            steps = SYSTEM_STEPS.get(kind, SYSTEM_STEPS["other"])
+            if not steps:
+                samples[key] = (temp, steps)
+                continue
+            limits = []
+            for suffix in ("_max", "_crit", "_emergency"):
+                field = prefix.with_name(channel + suffix)
+                if field.exists():
+                    value = int(read(field)) / 1000
+                    if value > 0:
+                        limits.append(value)
+            shift = max(0, steps[-1] - min(limits, default=steps[-1]))
+            samples[key] = (temp, tuple(t - shift for t in steps))
+    gpu = gpu_request("temperature")
+    if not gpu.isdecimal():
+        raise OSError("GPU temperature unavailable")
+    samples["GPU"] = (int(gpu), SYSTEM_STEPS["GPU"])
+    return samples
+
+
+class SystemCooling:
+    def __init__(self, hysteresis):
+        self.hysteresis = hysteresis
+        self.levels = {}
+        self.temperatures = {}
+        self.deadline = 0
+
+    def update(self, samples):
+        missing = self.levels.keys() - samples.keys()
+        if missing or not samples:
+            raise OSError("Missing system sensors: " + ", ".join(sorted(missing)))
+        levels = {}
+        for key, (temp, steps) in samples.items():
+            if not 0 < temp <= 150:
+                raise OSError(f"Invalid temperature at {key}")
+            old = self.levels.get(key, 0)
+            level = sum(temp >= step for step in steps)
+            if level < old:
+                level = old - int(temp <= steps[old-1] - self.hysteresis)
+            levels[key] = level
+        self.levels = levels
+        self.temperatures = {k: v[0] for k, v in samples.items()}
+        return (45, 60, 75, 100)[max(levels.values())]
+
+    def poll(self):
+        now = time.monotonic()
+        if now >= self.deadline:
+            self.duty = self.update(system_samples())
+            self.deadline = now + 2
+        return self.duty
+
+
+def raised_mode(mode, duties, cpu, case, gpu=0):
+    """Lower only curve thresholds, leaving the kernel's faster thermal loop intact."""
+    kind, *fields = mode.split()
+    floors = [next(p for p in PWM if p >= max(d, gpu)) for d in duties]
+    if kind == "auto" or max(floors) == 45:
+        return mode
+    if kind != "curve":
+        a, b = (int(fields[0]), int(fields[-1]))
+        return f"manual {max(a, floors[0])} {max(b, floors[1])}"
+    nodes = list(map(int, fields[:12]))
+    if len(nodes) == 6:
+        nodes *= 2
+    for i, floor in enumerate(floors):
+        # Curve levels are 45/60/75/100. Use the minimum legal thresholds.
+        count = sum(floor > p for p in (45, 60, 75))
+        if count and cpu < (28+2*count)*1000 and case < (18+2*count)*1000:
+            return MAX
+        for j in range(count):
+            nodes[6*i+j] = 30+2*j
+            nodes[6*i+3+j] = 20+2*j
+    return validate("curve " + " ".join(map(str, nodes)))
+
+
 class Hardware:
     def __init__(self):
         for field, expected in {"sys_vendor": "Alienware", "board_name": "07HV66",
@@ -129,6 +301,27 @@ class Controller:
         self.hot = False
         self.offset = sleep_clock()
         self.active = "auto"
+        self.minimum = [45, 45]
+        self.storage = self.system = None
+        settings = Path("/etc/aurora-r6-nvme.json")
+        if isinstance(hw, Hardware) and settings.exists():
+            try:
+                config = json.loads(settings.read_text())
+                if not isinstance(config, dict):
+                    raise ValueError("Expected storage settings object")
+                cooling = StorageCooling(config)
+                if cooling.sources != ["off", "off"]:
+                    self.storage = cooling
+                if config.get("system") is True:
+                    self.system = SystemCooling(cooling.hyst)
+                    # The NVIDIA service starts concurrently at boot.
+                    for _ in range(20):
+                        if gpu_request("temperature").isdecimal():
+                            break
+                        time.sleep(.15)
+            except (ValueError, OSError) as exc:
+                self.fallback(exc)
+                return
         self.restore()
 
     def save(self):
@@ -176,7 +369,21 @@ class Controller:
         package, critical, cpu, case = self.hw.thermal()
         margin = 15000 if self.hot else 10000
         self.hot = package >= critical-margin
-        return MAX if self.hot else self.mode
+        if self.hot:
+            return MAX
+        if not self.storage and not self.system:
+            return self.mode
+        gpu = 0
+        if len(self.mode.split()) == 16:
+            match = re.search(r"target (45|60|75|100)%", gpu_status(self.mode))
+            if not match:
+                raise OSError("Assigned GPU unavailable")
+            gpu = int(match[1])
+        duties = self.storage.poll() if self.storage else [45, 45]
+        if self.system and self.mode.startswith("curve "):
+            gpu = max(gpu, self.system.poll())
+        self.minimum = [max(d, gpu) for d in duties]
+        return raised_mode(self.mode, duties, cpu, case, gpu)
 
     def verify(self, effective, spinup=False):
         name, regs, pwm, rpm = self.hw.snapshot()
@@ -185,6 +392,9 @@ class Controller:
             raise OSError("Controller readback failed")
         if not all(p in PWM.values() for p in pwm):
             raise OSError("Unsupported duty readback")
+        if any(p < PWM[next(level for level in PWM if level >= duty)]
+               for p, duty in zip(pwm, self.minimum)):
+            raise OSError("Cooling floor not confirmed")
         if kind == "curve":
             if len(args) == 6 and pwm[0] != pwm[1]:
                 raise OSError("Curve duty mismatch")
@@ -239,6 +449,10 @@ class Controller:
             if self.mode == "auto":
                 return
             if resumed:
+                if self.storage:
+                    self.storage.deadline = 0
+                if self.system:
+                    self.system.deadline = 0
                 self.apply(self.mode, persist=False)
                 return
             effective = self.demand()
@@ -252,7 +466,13 @@ class Controller:
         if self.active == "unknown" or live != self.active.split()[0] or regs != (
                 [0, 0] if live == "auto" else [224, 224]):
             raise OSError("Active cooling mode unconfirmed")
+        readings = {}
+        if self.system and self.mode.startswith("curve ") and not self.hot:
+            readings.update(self.system.temperatures)
+            if self.storage:
+                readings.update(self.storage.temperatures)
         return dict(mode=self.mode, effective=self.active, curve=self.curve,
+                    temperatures=readings,
                     pwm=pwm, rpm=rpm, error=self.error,
                     override=self.hot or (live in ("fixed", "manual") and
                         pwm == [255,255] and self.active not in (MAX, "manual 100 100")))
@@ -260,7 +480,10 @@ class Controller:
 
 def gpu_status(mode):
     fields = mode.split()
-    request = " ".join(fields[13:]) if len(fields) == 16 else "auto"
+    return gpu_request(" ".join(fields[13:]) if len(fields) == 16 else "auto")
+
+
+def gpu_request(request):
     try:
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(.45)

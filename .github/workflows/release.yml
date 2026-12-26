@@ -22,6 +22,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake qt6-base-dev qt6-charts-dev qt6-base-dev-tools qt6-qpa-plugins dpkg-dev python3
+      - name: Validate release notes, version and tests
+        run: |
+          test -s "docs/releases/$GITHUB_REF_NAME.md"
+          grep -Fq "VERSION ${GITHUB_REF_NAME#v} LANGUAGES" app/CMakeLists.txt
+          python3 -m unittest discover -s tests -p 'test*.py'
+          cmake -S app -B tests-build -DAURORA_UI_TESTS=ON
+          cmake --build tests-build --target dashboard-test updater-test --parallel 2
+          ctest --test-dir tests-build --output-on-failure
       - name: Build native package
         shell: bash
         run: PACKAGE_VERSION="${GITHUB_REF_NAME#v}" BUILD_RPM=0 bash packaging/package.sh dist
@@ -104,6 +112,7 @@ jobs:
     needs: [packages, rpm, appimage]
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -115,5 +124,7 @@ jobs:
           sha256sum *.deb *.rpm *.AppImage > SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: docs/releases/${{ github.ref_name }}.md
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: dist/*

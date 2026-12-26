@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(AuroraThermalControl VERSION 0.6.1 LANGUAGES CXX)
+project(AuroraThermalControl VERSION 0.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,12 +10,14 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Charts Network)
 
 add_executable(aurora-thermal-control
     src/main.cpp
+    src/updater.cpp
     src/dashboard.cpp
     src/dashboard.h
     src/fanpanel.cpp
     src/fanpanel.h
 )
 
+target_compile_definitions(aurora-thermal-control PRIVATE AURORA_VERSION="${PROJECT_VERSION}")
 target_link_libraries(aurora-thermal-control PRIVATE
     Qt6::Widgets
     Qt6::Charts
@@ -26,6 +28,9 @@ qt_add_resources(aurora-thermal-control "artwork" PREFIX "/" FILES resources/aur
 option(AURORA_UI_TESTS "Build isolated dashboard smoke test" OFF)
 if(AURORA_UI_TESTS)
     enable_testing()
+    add_executable(updater-test ../tests/updater.cpp src/updater.cpp)
+    target_link_libraries(updater-test PRIVATE Qt6::Widgets Qt6::Network)
+    add_test(NAME updater COMMAND updater-test)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(dashboard-test ../tests/dashboard.cpp src/dashboard.cpp src/fanpanel.cpp)
     target_compile_definitions(dashboard-test PRIVATE AURORA_TEST_DASHBOARD)

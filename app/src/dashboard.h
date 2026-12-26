@@ -9,6 +9,7 @@ class Dashboard final : public QWidget
     void sample(const QString &hwmon);
     void gpu(const QStringList &fields);
     std::function<void(bool)> details;
+    std::function<void()> checkUpdates;
     std::function<void(int)> openControl;
     void setPages(QStackedWidget *pages);
     void navigate(int index);

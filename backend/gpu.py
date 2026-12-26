@@ -137,7 +137,9 @@ def run():
                     conn.settimeout(.4)
                     try:
                         data = conn.recv(32)
-                        if data == b"auto":
+                        if data == b"temperature":
+                            reply = str(card.get("Temperature", 0))
+                        elif data == b"auto":
                             card.reset()
                             nodes = None
                             reply = "GPU firmware"

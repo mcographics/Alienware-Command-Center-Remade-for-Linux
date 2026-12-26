@@ -30,3 +30,8 @@ __pycache__/
 *.dll
 .env*
 /app/resources/local/
+
+!/windows/
+!/docs/nvme.md
+
+!/docs/releases/

@@ -7,6 +7,17 @@ QString runCommand(const QString &, const QStringList &);
 
 namespace
 {
+constexpr QRect card(int column, int row)
+{
+    constexpr int width = 535, height = 358, gap = 18;
+    return {15 + column * (width + gap), 142 + row * (height + gap), width, height};
+}
+
+QRect navigationRect(int index)
+{
+    return {345 + index * 198, 73, 190, 48};
+}
+
 bool animated(const QString &name)
 {
     return name == "Breathing" || name == "Pulsing" || name == "Blinking" ||
@@ -97,7 +108,7 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
     lightTimer.setSingleShot(true);
     lightTimer.setTimerType(Qt::PreciseTimer);
     connect(&lightTimer, &QTimer::timeout, this, &Dashboard::advanceLighting);
-    stopLight = hit({466, 534, 117, 36}, "Stop animation", [this] { stopLighting(); });
+    stopLight = hit({411, 534, 117, 36}, "Stop animation", [this] { stopLighting(); });
     stopLight->setEnabled(false);
     model = readValue("/sys/class/dmi/id/product_name").remove("Alienware ");
     bios = readValue("/sys/class/dmi/id/bios_version");
@@ -113,31 +124,31 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
     connect(profileTimer, &QTimer::timeout, this, &Dashboard::pollProfile);
     profileTimer->start(8000);
 
-    hit({419, 69, 182, 54}, "Home", [this] { navigate(0); });
-    hit({609, 69, 158, 54}, "AlienFX lighting", [this] { lighting(); });
-    hit({776, 69, 162, 54}, "Thermals and history", [this] { details(true); });
-    hit({946, 69, 196, 54}, "Performance profiles", [this] { profileMenu(); });
-    hit({1150, 69, 167, 54}, "System telemetry", [this] { details(false); });
+    hit(navigationRect(0), "Home", [this] { navigate(0); });
+    hit(navigationRect(1), "AlienFX lighting", [this] { lighting(); });
+    hit(navigationRect(2), "Thermals and history", [this] { details(true); });
+    hit(navigationRect(3), "Performance profiles", [this] { profileMenu(); });
+    hit(navigationRect(4), "System telemetry", [this] { details(false); });
     hit({1595, 14, 49, 43}, "About the dashboard", [this] { info(); });
     for (int i = 0; i < 3; i++) {
         profileButtons[i] =
-            hit({1227 + i * 140, 212, 130, 91}, titles[i], [this, i] { setProfile(ids[i]); });
+            hit({1143 + i * 166, 212, 159, 91}, titles[i], [this, i] { setProfile(ids[i]); });
         profileButtons[i]->setEnabled(profiles.contains(ids[i]));
-        presetButtons[i] = hit({674 + i * 158, 584, 151, 43}, labels[i], [this, i] {
+        presetButtons[i] = hit({590 + i * 166, 588, 159, 43}, labels[i], [this, i] {
             if (preset)
                 preset(i);
         });
         presetButtons[i]->setEnabled(false);
     }
-    hit({284, 588, 299, 36}, "Select a lighting zone", [this] { lighting(); });
+    hit({229, 588, 299, 36}, "Select a lighting zone", [this] { lighting(); });
     picker =
-        hit({330, 629, 134, 134}, "Drag to change hue or saturation. Enter opens the color dialog.",
+        hit({275, 629, 134, 134}, "Drag to change hue or saturation. Enter opens the color dialog.",
             [this] { colorPicker(); });
     picker->installEventFilter(this);
     picker->setStyleSheet(
         "QPushButton{background:transparent;border:0;}QPushButton:focus{border:1px solid #4aefff;}");
-    hit({473, 674, 113, 42}, "Enter a custom color", [this] { colorPicker(); });
-    hit({469, 719, 119, 31}, "Lighting effect speed", [this] {
+    hit({418, 674, 113, 42}, "Enter a custom color", [this] { colorPicker(); });
+    hit({414, 719, 119, 31}, "Lighting effect speed", [this] {
         if (!animated(effect))
             return;
         bool ok;
@@ -148,17 +159,17 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
         }
     });
     for (int i = 0; i < 8; i++)
-        hit({286 + i * 36, 767, 30, 28}, paletteColors[i], [this, i] {
+        hit({231 + i * 36, 767, 30, 28}, paletteColors[i], [this, i] {
             chosen = QColor(paletteColors[i]);
             update();
         });
-    hit({283, 807, 152, 43}, "Lighting mode", [this] { chooseEffect(); });
-    applyLight = hit({445, 807, 136, 43}, "Apply to selected zone", [this] { startLighting(); });
+    hit({228, 807, 152, 43}, "Lighting mode", [this] { chooseEffect(); });
+    applyLight = hit({390, 807, 136, 43}, "Apply to selected zone", [this] { startLighting(); });
     applyLight->setEnabled(false);
-    hit({1231, 589, 403, 52}, "System information", [this] { info(); });
-    hit({1231, 653, 403, 52}, "Storage and sensor readings", [this] { details(false); });
-    hit({1231, 717, 403, 52}, "Cooling history", [this] { details(true); });
-    hit({1231, 781, 403, 52}, "Chassis controls", [this] { details(true); });
+    hit({1143, 588, 491, 52}, "System information", [this] { info(); });
+    hit({1143, 658, 491, 52}, "Storage and sensor readings", [this] { details(false); });
+    hit({1143, 728, 491, 52}, "Cooling history", [this] { details(true); });
+    hit({1143, 798, 491, 52}, "Chassis controls", [this] { details(true); });
 
     frame.start();
     auto *timer = new QTimer(this);
@@ -188,19 +199,19 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
             return;
         for (int i = 0; i < 3; i++) {
             if (rpm[i].value > 0)
-                redraw({670., 645. + 65 * i, 50, 50});
+                redraw({591., 645. + 65 * i, 50, 50});
             if (pwm[i].value != pwm[i].shown)
-                redraw({870., 658. + 65 * i, 234, 23});
+                redraw({791., 658. + 65 * i, 234, 23});
         }
         if (stopLight->isEnabled() && runningEffect != "Blinking") {
-            redraw({40, 580, 224, 286});
+            redraw({26, 596, 198, 248});
             redraw({28, 158, 265, 330});
         }
         if (ram.value != ram.shown || storage.value != storage.shown)
-            redraw({614, 469, 554, 19});
+            redraw({586, 464, 500, 19});
         for (int i = 0; i < 3; i++)
             if (temp[i].value != temp[i].shown)
-                redraw({597. + i * 193, 201, 202, 202});
+                redraw({580. + i * 170, 214, 172, 172});
     });
     timer->setTimerType(Qt::PreciseTimer);
     timer->start(16);
@@ -446,7 +457,17 @@ void Dashboard::info()
             .arg(model, QSysInfo::prettyProductName(), QSysInfo::kernelVersion(), bios,
                  driver.isEmpty() ? "unavailable" : driver,
                  profile.isEmpty() ? "unavailable" : profile, mode));
+    QSettings settings("AuroraR6", "Updates");
+    auto *automatic = new QCheckBox("Check GitHub daily for stable updates");
+    automatic->setChecked(settings.value("automatic", true).toBool());
+    box.setCheckBox(automatic);
+    box.setStandardButtons(QMessageBox::Close);
+    auto *check = box.addButton("Check for updates", QMessageBox::ActionRole);
+    box.setInformativeText("Dashboard v" + qApp->applicationVersion());
     box.exec();
+    settings.setValue("automatic", automatic->isChecked());
+    if (box.clickedButton() == check && checkUpdates)
+        checkUpdates();
 }
 bool Dashboard::eventFilter(QObject *obj, QEvent *event)
 {
@@ -644,11 +665,11 @@ void Dashboard::paintEvent(QPaintEvent *event)
         QLinearGradient edge(r.topLeft(), r.bottomLeft());
         edge.setColorAt(0, active ? "#a7efff" : panel ? "#124254" : "#3a6378");
         edge.setColorAt(.75, active ? "#00baff" : "#0b2b39");
-        edge.setColorAt(1, active ? "#7ef5ff" : panel ? "#05b9ed" : "#19455c");
+        edge.setColorAt(1, active ? "#7ef5ff" : panel ? "#16718b" : "#19455c");
         p.setPen(QPen(edge, active ? 2 : 1.3));
         p.setBrush(g);
         p.drawRoundedRect(r, radius, radius);
-        if (active || panel) {
+        if (active) {
             QLinearGradient glow(r.left(), 0, r.right(), 0);
             glow.setColorAt(0, Qt::transparent);
             glow.setColorAt(.5, active ? "#cbffff" : "#23dbff");
@@ -693,49 +714,44 @@ void Dashboard::paintEvent(QPaintEvent *event)
         p.drawEllipse(QPoint(1377, 34), 5, 5);
         text({1393, 11, 197, 44}, connected ? "Driver connected" : "Driver offline", 18, ice);
         icon(1467, 13, 33, 33, 1602, 17);
-        line(0, 116, 1671, 116);
+        line(0, 130, 1671, 130);
         const QStringList nav{"Home", "AlienFX", "Thermals", "Performance", "System"};
         const QRect navIcons[] = {{478, 81, 33, 31},
                                   {627, 79, 37, 38},
                                   {799, 79, 30, 38},
                                   {962, 79, 43, 36},
                                   {1167, 79, 40, 37}};
-        const int nx[] = {477, 629, 804, 965, 1170};
-        p.save();
-        p.translate(tabIndex == 2 ? 340 : tabIndex == 4 ? 718 : 0, 0);
-        QPainterPath tab;
-        tab.moveTo(418, 123);
-        tab.lineTo(449, 70);
-        tab.lineTo(592, 70);
-        tab.lineTo(606, 123);
-        tab.closeSubpath();
-        QLinearGradient tg(0, 70, 0, 124);
-        tg.setColorAt(0, "#084361");
-        tg.setColorAt(.75, "#005582");
-        tg.setColorAt(1, "#008cc1");
-        p.fillPath(tab, tg);
-        QLinearGradient highlight(425, 0, 605, 0);
-        highlight.setColorAt(0, Qt::transparent);
-        highlight.setColorAt(.5, "#c3ffff");
-        highlight.setColorAt(1, Qt::transparent);
-        p.setPen(QPen(highlight, 3));
-        p.drawLine(425, 122, 605, 122);
-        p.restore();
-        for (int i = 0; i < 5; i++) {
-            auto src = navIcons[i];
-            sprite(src, {nx[i], 80, src.width(), src.height()});
-            text({nx[i] + src.width() + 9., 74, 152, 46}, nav[i], 18, i != tabIndex ? ice : white,
-                 true);
+        for (int i = 0; i < nav.size(); ++i) {
+            const QRect area = navigationRect(i);
+            const bool active = i == tabIndex;
+            QLinearGradient fill(area.topLeft(), area.bottomLeft());
+            fill.setColorAt(0, active ? "#095579" : "#07202e");
+            fill.setColorAt(1, active ? "#06344e" : "#03111c");
+            p.setBrush(fill);
+            p.setPen(QPen(active ? cyan : QColor("#205069"), active ? 1.6 : 1.));
+            p.drawRoundedRect(QRectF(area).adjusted(.8, .8, -.8, -.8), 8, 8);
+
+            QFont font("Segoe UI");
+            font.setPixelSize(18);
+            font.setWeight(QFont::DemiBold);
+            const int width = QFontMetrics(font).horizontalAdvance(nav[i]);
+            const QSize size = navIcons[i].size().scaled(30, 30, Qt::KeepAspectRatio);
+            const int left = area.x() + (area.width() - size.width() - 10 - width) / 2;
+            sprite(navIcons[i], QRect(QPoint(left, area.y() + (area.height() - size.height()) / 2), size));
+            text({left + size.width() + 10., double(area.y()), width + 3., double(area.height())},
+                 nav[i], 18, active ? white : ice, true);
         }
     }
     if (tabIndex) {
         sprite({0, 877, 1671, 64}, {0, 877, 1671, 64});
         return;
     }
-    for (QRect r : {QRect(15, 142, 560, 365), QRect(592, 142, 597, 365), QRect(1207, 142, 452, 365),
-                    QRect(16, 526, 608, 350), QRect(642, 526, 546, 350), QRect(1206, 526, 453, 350)})
-        if (dirty(r.adjusted(-3, -3, 3, 3)))
-            box(r, false, 23, true);
+    for (int row = 0; row < 2; ++row)
+        for (int col = 0; col < 3; ++col) {
+            const auto r = card(col, row);
+            if (dirty(r.adjusted(-3, -3, 3, 3)))
+                box(r, false, 18, true);
+        }
 
     auto paintLights = [&](const QPainterPath &lights) {
         QColor preview = chosen;
@@ -771,15 +787,15 @@ void Dashboard::paintEvent(QPaintEvent *event)
         paintLights(lights);
         p.restore();
     };
-    if (dirty({15, 142, 560, 365})) {
+    if (dirty(card(0, 0))) {
         // Model and detected hardware
         if (r6Views.size() == QSize(1024, 526)) {
-            paintTower(290, 161, .75, true);
+            paintTower(33, 170, .70, true);
         } else {
             sprite({29, 145, 259, 355}, {29, 145, 259, 355});
         }
-        text({304, 162, 255, 47}, model, 32, white, true);
-        text({305, 207, 250, 32}, QSysInfo::prettyProductName(), 18, ice);
+        text({290, 150, 240, 48}, model, 28, white, true);
+        text({291, 199, 235, 32}, QSysInfo::prettyProductName(), 18, ice);
         const QStringList specs{cpuName, gpuName,
                                 totalRam > 0 ? fixed(totalRam) + " GiB memory" : "Memory unavailable",
                                 "BIOS  " + (bios.isEmpty() ? "—" : bios)};
@@ -787,20 +803,25 @@ void Dashboard::paintEvent(QPaintEvent *event)
             {312, 260, 46, 46}, {312, 325, 46, 39}, {313, 383, 47, 38}, {319, 440, 42, 40}};
         for (int i = 0; i < 4; i++) {
             auto r = devicesArt[i];
-            sprite(r, r);
+            sprite(r, r.translated(-24, -6));
             QString s = specs[i];
             if (i == 1)
                 s.remove("NVIDIA ");
-            text({372., r.center().y() - 30., 193, 60}, s.isEmpty() ? "Unavailable" : s, 17,
+            text({346., r.center().y() - 36., 188, 60}, s.isEmpty() ? "Unavailable" : s, 17,
                  i < 2 ? white : ice);
         }
     }
-    if (dirty({592, 142, 597, 365})) {
-        icon(605, 157, 21, 33, 606, 157);
-        text({632, 149, 333, 48}, "System Overview", 24, white, true);
+    if (dirty(card(1, 0))) {
+        p.save();
+        p.setPen(QPen(ice, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.translate(-10, 1);
+        p.drawPolyline(QPolygonF{{602,173}, {609,173}, {613,163}, {618,183}, {622,173}, {627,173}});
+        p.restore();
+        text({635, 150, 333, 48}, "System Overview", 24, white, true);
         auto gauge = [&](int i, int x, QString title, QString sub, QColor c) {
             p.save();
-            p.translate(x, 302);
+            p.translate(x, 300);
+            p.scale(.86, .86);
             double fraction = qBound(0., temp[i].shown / 100., 1.);
             QRectF ring(-83, -83, 166, 166);
             p.setBrush(Qt::NoBrush);
@@ -831,57 +852,59 @@ void Dashboard::paintEvent(QPaintEvent *event)
             text({-64, 35, 128, 27}, sub.isEmpty() ? "—" : sub, 16, c, false, true);
             p.restore();
         };
-        gauge(0, 698, "CPU", cpuLoad, QColor("#00baff"));
-        gauge(1, 892, "GPU", gpuLoad, QColor("#47ef38"));
-        gauge(2, 1084, "System", temp[2].value < 0 ? "—" : "Ambient", cyan);
-        line(612, 408, 1168, 408);
-        line(892, 420, 892, 487);
-        icon(618, 423, 46, 35, 618, 427);
-        icon(916, 423, 45, 36, 916, 427);
-        text({674, 414, 208, 28}, "RAM", 17, ice, true);
-        text({674, 440, 210, 25},
+        gauge(0, 666, "CPU", cpuLoad, QColor("#00baff"));
+        gauge(1, 836, "GPU", gpuLoad, QColor("#47ef38"));
+        gauge(2, 1006, "System", temp[2].value < 0 ? "—" : "Ambient", cyan);
+        line(590, 397, 1081, 397);
+        line(836, 410, 836, 478);
+        icon(618, 423, 46, 35, 589, 421);
+        icon(916, 423, 45, 36, 850, 421);
+        text({639, 408, 190, 28}, "RAM", 17, ice, true);
+        text({639, 434, 190, 25},
              ram.value < 0 ? "—"
                            : fixed(usedRam) + " / " + fixed(totalRam) + " GiB  ·  " + pct(ram.value),
              16);
-        text({970, 414, 210, 28}, "Root filesystem", 17, ice, true);
-        text({970, 440, 205, 25},
+        text({902, 408, 175, 28}, "Root filesystem", 17, ice, true);
+        text({902, 434, 175, 25},
              storage.value < 0 ? "—"
                                : fixed(totalDisk, 0) + " GiB  ·  " + pct(storage.value) + " used",
              16);
-        bar({620, 473, 252, 10}, ram.shown, cyan);
-        bar({919, 473, 243, 10}, storage.shown, QColor("#9852ff"));
+        bar({590, 468, 230, 10}, ram.shown, cyan);
+        bar({852, 468, 229, 10}, storage.shown, QColor("#9852ff"));
     }
-    if (dirty({1207, 142, 452, 365}) || dirty({16, 526, 608, 350})) {
-        icon(1227, 156, 39, 36, 1226, 155);
-        text({1277, 148, 361, 48}, "Performance Profile", 24, white, true);
+    if (dirty(card(2, 0))) {
+        icon(1227, 156, 39, 36, 1142, 156);
+        text({1190, 150, 361, 48}, "Performance Profile", 24, white, true);
         QRect profileIcons[] = {{1250, 225, 50, 41}, {1358, 227, 54, 39}, {1471, 226, 48, 41}};
         for (int i = 0; i < 3; i++) {
-            int x = 1227 + i * 140;
+            int x = 1143 + i * 166;
             p.save();
             if (!profiles.contains(ids[i]))
                 p.setOpacity(.45);
-            box({double(x), 212, 130, 91}, profile == ids[i]);
-            sprite(profileIcons[i], {x + 43, 224, 44, 37});
-            text({double(x), 263, 130, 32}, titles[i], 16, white, true, true);
+            box({double(x), 212, 159, 91}, profile == ids[i]);
+            sprite(profileIcons[i], {x + 58, 224, 44, 37});
+            text({double(x), 263, 159, 32}, titles[i], 16, white, true, true);
             p.restore();
         }
-        line(1226, 336, 1639, 336);
-        icon(1226, 355, 40, 40, 1225, 352);
-        text({1276, 346, 348, 50}, "Processor frequency", 23, white, true);
-        text({1230, 405, 214, 34}, "CPU 0  ·  Current clock", 17, ice);
-        text({1460, 400, 174, 40}, clockGHz < 0 ? "—" : fixed(clockGHz, 2) + " GHz", 24, cyan, true,
+        line(1143, 336, 1634, 336);
+        icon(1226, 355, 40, 40, 1142, 352);
+        text({1190, 346, 348, 50}, "Processor frequency", 23, white, true);
+        text({1145, 405, 214, 34}, "CPU 0  ·  Current clock", 17, ice);
+        text({1458, 400, 174, 40}, clockGHz < 0 ? "—" : fixed(clockGHz, 2) + " GHz", 24, cyan, true,
              true);
-        bar({1231, 460, 398, 11}, clockGHz >= 0 && maxGHz > 0 ? clockGHz / maxGHz * 100 : -1, cyan);
+        bar({1143, 468, 491, 10}, clockGHz >= 0 && maxGHz > 0 ? clockGHz / maxGHz * 100 : -1, cyan);
 
-        icon(47, 534, 36, 39, 46, 534);
-        text({91, 531, 300, 42}, "AlienFX Lighting", 24, white, true);
+    }
+    if (dirty(card(0, 1))) {
+        icon(47, 534, 36, 39, 36, 530);
+        text({82, 529, 220, 42}, "AlienFX Lighting", 24, white, true);
         if (stopLight->isEnabled()) {
-            text({297, 534, 159, 36}, runningEffect, 16, cyan, true, true);
-            box({466, 534, 117, 36});
-            text({466, 534, 117, 36}, "Stop", 16, white, true, true);
+            text({286, 534, 121, 36}, runningEffect, 16, cyan, true, true);
+            box({411, 534, 117, 36});
+            text({411, 534, 117, 36}, "Stop", 16, white, true, true);
         }
         if (r6Views.size() == QSize(1024, 526)) {
-            paintTower(44, 588, .62, false);
+            paintTower(30, 602, .54, false);
         } else {
             p.save();
             QPainterPath lights;
@@ -897,15 +920,15 @@ void Dashboard::paintEvent(QPaintEvent *event)
             paintLights(lights);
             p.restore();
         }
-        text({472, 650, 118, 28}, "Preview", 15, muted, false, true);
-        box({284, 588, 299, 36});
-        text({297, 588, 252, 36},
+        text({417, 650, 118, 28}, "Preview", 15, muted, false, true);
+        box({229, 588, 299, 36});
+        text({242, 588, 252, 36},
              !applyLight->isEnabled() ? "AlienFX unavailable"
              : zone >= 0 ? zones.value(zone) : QString("Aurora R6 · All zones"),
              16);
-        text({550, 584, 30, 35}, "⌄", 20, ice, true, true);
+        text({495, 584, 30, 35}, "⌄", 20, ice, true, true);
         p.save();
-        p.translate(397, 696);
+        p.translate(342, 696);
         QConicalGradient wheel(0, 0, 0);
         for (int i = 0; i <= 12; i++)
             wheel.setColorAt(i / 12., QColor::fromHsv(i * 30 % 360, 255, 255));
@@ -926,40 +949,40 @@ void Dashboard::paintEvent(QPaintEvent *event)
         p.drawEllipse(QPointF(-32 + 64 * chosen.saturationF(), 32 - 64 * chosen.valueF()), 4, 4);
         p.restore();
         if (animated(effect))
-            text({469, 719, 119, 31}, "Speed " + pct(speed), 15, ice, false, true);
-        text({472, 676, 118, 36}, chosen.name().toUpper(), 16, ice, true, true);
+            text({414, 719, 119, 31}, "Speed " + pct(speed), 15, ice, false, true);
+        text({417, 676, 118, 36}, chosen.name().toUpper(), 16, ice, true, true);
         for (int i = 0; i < 8; i++) {
             QColor color(paletteColors[i]);
             p.setPen(QPen(chosen == color ? white : color.darker(), chosen == color ? 2 : 1));
             p.setBrush(color);
-            p.drawRoundedRect(287 + i * 36, 770, 25, 22, 4, 4);
+            p.drawRoundedRect(232 + i * 36, 770, 25, 22, 4, 4);
         }
-        box({283, 807, 152, 43});
-        text({283, 807, 152, 43}, effect + "   ⌄", 16, white, false, true);
-        box({445, 807, 136, 43}, true);
-        text({445, 807, 136, 43},
+        box({228, 807, 152, 43});
+        text({228, 807, 152, 43}, effect + "   ⌄", 16, white, false, true);
+        box({390, 807, 136, 43}, true);
+        text({390, 807, 136, 43},
              !applyLight->isEnabled() ? "Preview only" : animated(effect) ? "Apply effect" : "Apply color",
              16, applyLight->isEnabled() ? white : muted,
              true, true);
     }
-    if (dirty({642, 526, 546, 350})) {
-        icon(674, 534, 35, 37, 673, 534);
-        text({718, 531, 243, 42}, "Thermals & Fans", 24, white, true);
-        text({948, 535, 222, 36}, mode, 16, cyan, false, true);
+    if (dirty(card(1, 1))) {
+        icon(674, 534, 35, 37, 590, 531);
+        text({635, 529, 243, 42}, "Thermals & Fans", 24, white, true);
+        text({874, 532, 222, 36}, mode, 16, cyan, false, true);
         for (int i = 0; i < 3; i++) {
-            int x = 674 + i * 158;
+            int x = 590 + i * 166;
             bool active = (i == 0 && selected.startsWith("curve ") && activeMode == "curve") ||
                           (i == 1 && selected == "fixed 50" && activeMode == "fixed") ||
                           (i == 2 && selected == "fixed 100" && activeMode == "fixed");
-            box({double(x), 584, 151, 43}, active);
-            text({double(x), 584, 151, 43}, labels[i], 17,
+            box({double(x), 588, 159, 43}, active);
+            text({double(x), 588, 159, 43}, labels[i], 17,
                  presetButtons[i]->isEnabled() ? white : muted, true, true);
         }
         const QStringList fanNames{"CPU cooler", "Front intake", "Top exhaust"};
         for (int i = 0; i < 3; i++) {
             int y = 670 + i * 65;
             p.save();
-            p.translate(695, y);
+            p.translate(616, y);
             p.setPen(QPen(QColor("#27576c"), 2));
             p.setBrush(QColor("#061926"));
             p.drawEllipse(QPoint(), 21, 21);
@@ -977,31 +1000,31 @@ void Dashboard::paintEvent(QPaintEvent *event)
             }
             p.drawEllipse(QPoint(), 3, 3);
             p.restore();
-            text({730, y - 24., 151, 24}, fanNames[i], 17, white, true);
-            text({730, y + 1., 155, 23},
+            text({651, y - 24., 151, 24}, fanNames[i], 17, white, true);
+            text({651, y + 1., 155, 23},
                  rpm[i].value < 0 ? "— RPM" : QLocale().toString(qRound(rpm[i].value)) + " RPM", 16,
                  ice);
-            bar({875, y - 5., 223, 11}, pwm[i].shown, cyan);
-            text({1105, y - 14., 62, 28}, pct(pwm[i].value), 16, ice, false, true);
+            bar({796, y - 5., 223, 11}, pwm[i].shown, cyan);
+            text({1026, y - 14., 62, 28}, pct(pwm[i].value), 16, ice, false, true);
         }
-        line(673, 833, 1157, 833);
-        text({660, 837, 510, 31}, !connected ? "Aurora driver unavailable" : serviceMessage, 15,
+        line(590, 833, 1081, 833);
+        text({582, 837, 507, 31}, !connected ? "Aurora driver unavailable" : serviceMessage, 15,
              muted, false, true);
     }
-    if (!dirty({1206, 526, 453, 350}) && !dirty({0, 877, 1671, 64}))
+    if (!dirty(card(2, 1)) && !dirty({0, 877, 1671, 64}))
         return;
-    icon(1227, 536, 40, 35, 1228, 535);
-    text({1277, 530, 350, 44}, "System Tools", 24, white, true);
+    icon(1227, 536, 40, 35, 1142, 532);
+    text({1190, 528, 350, 44}, "System Tools", 24, white, true);
     const QStringList tools{"System information", "Storage & sensors", "Cooling history",
                             "Chassis fan settings"};
     const QRect toolIcons[] = {
         {1256, 597, 40, 33}, {1256, 662, 40, 33}, {1256, 725, 41, 38}, {1256, 789, 40, 38}};
     for (int i = 0; i < 4; i++) {
-        int y = 589 + i * 64;
-        box({1231, double(y), 403, 51});
-        sprite(toolIcons[i], {1251, y + 9, 36, 33});
-        text({1304, double(y), 292, 51}, tools[i], 18);
-        text({1593, double(y) - 2, 36, 51}, "›", 31, ice, false, true);
+        int y = 588 + i * 70;
+        box({1143, double(y), 491, 52});
+        sprite(toolIcons[i], {1163, y + 9, 36, 33});
+        text({1216, double(y), 360, 52}, tools[i], 18);
+        text({1583, double(y) - 2, 36, 52}, "›", 31, ice, false, true);
     }
     sprite({0, 877, 1671, 64}, {0, 877, 1671, 64});
 }

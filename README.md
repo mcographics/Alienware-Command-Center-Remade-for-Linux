@@ -16,12 +16,15 @@ An unofficial, native Linux alternative to Alienware Command Center (AWCC) for A
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
+**[Version 0.7.0 release notes](docs/releases/v0.7.0.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
+
 ## Table of contents
 
 - [Project background](#project-background)
 - [Features and development status](#features-and-development-status)
 - [Hardware compatibility](#hardware-compatibility)
 - [Build, install and launch](#build-install-and-launch)
+- [Dashboard updates](#dashboard-updates)
 - [Fan controls and configuration](#fan-controls-and-configuration)
 - [Thermal safeguards](#thermal-safeguards)
 - [Architecture and permissions](#architecture-and-permissions)
@@ -57,7 +60,9 @@ Most core monitoring and cooling functions have been exercised on the developmen
 | Performance profiles | Partial | Lists and requests profiles exposed by `powerprofilesctl` on the host |
 | AlienFX lighting | Experimental | Native static cyan confirmed on all visible R6 zones. Individual zone mapping and Off await independent verification |
 | Recovery across sleep and failures | Experimental | Driver watchdog and service recovery are implemented. Physical suspend, resume and reboot still need broader validation |
-| Additional Alienware models and distribution packages | Planned | Hardware-specific validation and packaging work remain |
+| Dashboard updates | New | Daily stable-release checks and user-approved RPM, DEB and AppImage updates on x86-64 |
+| Storage and system cooling | Experimental | Opt-in NVMe, GPU, CPU, SATA and other exposed temperature sources with a shared cooling floor |
+| Additional Alienware models | Planned | Hardware-specific validation remains |
 
 The screenshots show the Linux application. Their readings are snapshots from one system. The lighting preview shows the selected colour even when the physical LEDs do not change.
 
@@ -169,13 +174,26 @@ The dashboard runs one chassis animation at a time and can stay minimized. Closi
 
 The R6 chassis uses the same WMI driver as cooling. The dashboard controls the three chassis zones directly through the Aurora service.
 
+## Dashboard updates
+
+Starting with **0.7.0**, open **? → Check for updates** or **System information**. The dashboard checks this repository’s latest stable GitHub release at most once per day while running. A manual check works at any time. Uncheck **Check GitHub daily for stable updates** to turn off background checks. Snapshot runs never contact GitHub. Older versions need one manual upgrade.
+
+1. Select **Show Details** to read the release notes. Cancel to keep your version.
+2. Choose **Download and install**. The dashboard selects the matching x86-64 asset and checks its byte count and SHA-256 digest against GitHub’s release metadata before installation.
+3. For an RPM or DEB owned by `aurora-r6-driver`, approve the system prompt for DNF or APT through `pkexec`. For a writable AppImage, the updater saves a sibling `.previous` copy and replaces the executable atomically. Later backups get a timestamp when needed.
+4. Close and reopen the dashboard. Check the version in **System information**. To roll back, reopen the saved AppImage or install the previous package from [release history](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases) with your distribution’s downgrade procedure.
+
+Source builds, unknown installation formats and missing matching assets fall back to the release page. Network failures during background checks are silent. Use a manual check for diagnostics. Checks use GitHub over HTTPS and send the app version in the User-Agent. No hardware readings or profile settings are sent. The digest verifies file integrity against GitHub, without independent publisher signing.
+
+**Hardware setup stays separate.** Updates leave active services, firmware, kernel modules and profile files alone. Native packages refresh the bundled source files. To adopt new cooling features, review the [setup procedure](#3-enable-chassis-control-on-a-matching-r6) and [NVMe and system cooling guide](docs/nvme.md) before updating the installed services.
+
 ## Fan controls and configuration
 
 **Auto Curve** runs the project’s temperature policy. **Restore Auto** returns both chassis fans to the machine’s firmware. Use Restore Auto whenever you want to stop software control.
 
 | Control | Where | Behaviour |
 | --- | --- | --- |
-| Auto Curve | Home | Runs the saved CPU and case temperature curve |
+| Auto Curve | Home | Runs the saved CPU and case curves plus any enabled system and NVMe cooling floors |
 | 50% Duty | Home | Requests a fixed 50% on both chassis fans |
 | Max Speed | Home | Requests 100% on both chassis fans, subject to hardware limits |
 | Manual | Thermals | Choose front intake and top exhaust duties independently |

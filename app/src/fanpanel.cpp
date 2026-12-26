@@ -130,7 +130,7 @@ FanPanel::FanPanel()
     autoLayout->addWidget(note("Firmware adjusts the front intake and top exhaust. The CPU cooler "
                                "and pump always stay under firmware control."));
     autoLayout->addWidget(note("Manual sets each chassis fan separately. Fixed links both fans. "
-                               "Curve responds to the warmer of the two sensor ranges."));
+                               "Curve combines CPU and case demand with enabled system sensors."));
     editor->addWidget(automaticPage);
     for (int page = 1; page <= 2; page++) {
         auto *w = new QWidget;
@@ -462,6 +462,13 @@ void FanPanel::receive(QJsonObject result, bool writing)
         name = "MAX SPEED";
     if (live.startsWith("curve "))
         name = "AUTO CURVE";
+    const auto sensors = result.value("temperatures").toObject();
+    QStringList readings;
+    for (auto it = sensors.begin(); it != sensors.end(); ++it)
+        readings << QString("%1   %2 °C").arg(it.key()).arg(it.value().toDouble(), 0, 'f', 1);
+    status->setToolTip(readings.join("\n"));
+    if (!sensors.isEmpty() && live.startsWith("curve "))
+        name = QString("SYSTEM CURVE · %1 sensors").arg(sensors.size());
     status->setText(online ? "Live   ·   " + name : "Monitor only");
     if (!error.isEmpty())
         message = error;

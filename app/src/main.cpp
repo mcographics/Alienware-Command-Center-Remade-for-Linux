@@ -1,3 +1,4 @@
+#include "updater.h"
 #include "dashboard.h"
 #include "fanpanel.h"
 #include "vrtemperature.h"
@@ -156,6 +157,7 @@ QString findDriver()
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+    app.setApplicationVersion(AURORA_VERSION);
 
     app.setStyle("Fusion");
     app.setStyleSheet(readValue(":/resources/neon.qss"));
@@ -182,10 +184,14 @@ int main(int argc, char *argv[])
         app.processEvents();
     }
     QMainWindow window;
-    app.setApplicationDisplayName("Remade for Linux");
-    window.setWindowTitle("Alienware • Remade for Linux — Built for the Community");
+    app.setApplicationDisplayName("Alienware Command Center");
+    window.setWindowTitle(app.applicationDisplayName());
     auto *pages = new QStackedWidget;
     auto *home = new Dashboard;
+    if (!app.arguments().contains("--snapshot")) {
+        auto *updates = new Updater(&window);
+        home->checkUpdates = [updates] { updates->check(true); };
+    }
     window.setCentralWidget(home);
     auto available = app.primaryScreen()->availableGeometry().size();
     // Match the reference's content area, leaving room for window decorations.
@@ -503,6 +509,7 @@ int main(int argc, char *argv[])
     auto refresh = [&]() {
         table->setUpdatesEnabled(false);
         table->setRowCount(0);
+        double nvmeMaximum = 0;
         table->setWordWrap(true);
 
         QDir hwmon("/sys/class/hwmon");
@@ -567,6 +574,11 @@ int main(int argc, char *argv[])
                     continue;
 
                 temp /= 1000.0;
+                if (device == "nvme") {
+                    if (!(temp > 0 && temp <= 150))
+                        continue;
+                    nvmeMaximum = qMax(nvmeMaximum, temp);
+                }
 
                 QString prefix = file;
                 prefix.chop(6);
@@ -599,6 +611,8 @@ int main(int argc, char *argv[])
                 }
             }
 
+            if (readings.isEmpty() && device == "nvme")
+                readings.append("Unavailable");
             if (readings.isEmpty())
                 continue;
 
@@ -633,6 +647,13 @@ int main(int argc, char *argv[])
 
             if (nvmeMatch.hasMatch()) {
                 diskName = nvmeMatch.captured(1);
+                readings.append(readValue("/sys/class/nvme/" + diskName + "/address"));
+                for (const auto &field : {QString("max"), QString("crit")}) {
+                    bool ok;
+                    double limit = readValue(base + "/temp1_" + field).toDouble(&ok) / 1000.;
+                    if (ok && limit > 0)
+                        readings.append(QString("%1 %2 °C").arg(field).arg(limit, 0, 'f', 1));
+                }
             } else {
                 QDir block(devicePath + "/block");
 
@@ -683,6 +704,11 @@ int main(int argc, char *argv[])
             table->setItem(row, 2, additional);
         }
 
+        int summary = table->rowCount();
+        table->insertRow(summary);
+        table->setItem(summary, 0, new QTableWidgetItem("NVMe Maximum Temperature"));
+        table->setItem(summary, 1, new QTableWidgetItem(
+            nvmeMaximum > 0 ? QString("%1 °C").arg(nvmeMaximum, 0, 'f', 1) : "Unavailable"));
         table->resizeRowsToContents();
         table->setUpdatesEnabled(true);
 
