@@ -7,6 +7,7 @@ class Dashboard final : public QWidget
   public:
     explicit Dashboard(QWidget *parent = nullptr);
     void sample(const QString &hwmon);
+    int fanDutyPercent(int index) const { return qRound(pwm.at(index).value); }
     void gpu(const QStringList &fields);
     std::function<void(bool)> details;
     std::function<void()> checkUpdates, openSettings;

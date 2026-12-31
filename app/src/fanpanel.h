@@ -4,6 +4,10 @@
 class FanPanel final : public QFrame
 {
   public:
+    static constexpr int presetDuty = 75;
+    inline static const QStringList presetLabels{
+        "Adaptive Auto", QString("%1% Duty").arg(presetDuty), "Max Speed"};
+
     FanPanel();
     void select(int mode);
     void sample(const QString &device, const QString &hwmon);

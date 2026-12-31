@@ -7,7 +7,8 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 
-QString readValue(const QString &) { return {}; }
+static QHash<QString, QString> readings;
+QString readValue(const QString &path) { return readings.value(path); }
 QString runCommand(const QString &, const QStringList &)
 {
     return "balanced:\nperformance:\npower-saver:";
@@ -54,6 +55,19 @@ int main(int argc, char **argv)
     check(settingsOpened);
     const QString chip = dir.filePath("hwmon/hwmon3");
     const QString zone = dir.filePath("thermal/thermal_zone1");
+    readings[chip + "/pwm1"] = "255";
+    readings[chip + "/pwm2"] = "189";
+    readings[chip + "/pwm3"] = "189";
+    readings[dir.filePath("cooling_snapshot")] = "80=00 81=e0 82=e0 36=ff 37=bf 38=73";
+    view.sample(chip);
+    check(view.fanDutyPercent(0) == 100 && view.fanDutyPercent(1) == 75 &&
+          view.fanDutyPercent(2) == 45);
+    readings[dir.filePath("cooling_snapshot")] = "80=00 81=00 82=00 36=ff 37=bf 38=73";
+    view.sample(chip);
+    check(view.fanDutyPercent(1) == 74 && view.fanDutyPercent(2) == 74);
+    readings.clear();
+    view.sample({});
+    check(view.fanDutyPercent(1) == -1);
     check(QDir().mkpath(chip) && QDir().mkpath(zone));
     auto sensor = [&](QString path, QByteArray value) {
         QFile file(path);
@@ -174,7 +188,7 @@ int main(int argc, char **argv)
     view.serviceStatus("auto", "", true);
     click("Adaptive Auto");
     check(preset == 0);
-    click("50% Duty");
+    click("75% Duty");
     check(preset == 1);
     click("Max Speed");
     check(preset == 2);
@@ -207,10 +221,27 @@ int main(int argc, char **argv)
             if (!client->canReadLine())
                 return;
             sent << client->readLine().trimmed();
+            if (sent.last() == "status" || sent.last().startsWith("fixed ")) {
+                const auto mode = sent.last() == "status" ? QByteArray("fixed 50") : sent.last();
+                client->write("{\"mode\":\"" + mode + "\",\"effective\":\"" + mode +
+                              "\",\"curve\":\"curve 51 59 68 38 42 46\"}\n");
+                return;
+            }
             client->write("{\"sent\":\"" + sent.last() + "\"}\n");
         });
         QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
     });
+    FanPanel presets;
+    view.preset = [&](int index) { presets.preset(index); };
+    presets.changed = [&](QString mode, QString message, bool ready) {
+        view.serviceStatus(mode, message, ready);
+    };
+    presets.sample(dir.path(), chip);
+    check(QTest::qWaitFor([&] { return presets.request() == "fixed 50"; }));
+    click("75% Duty");
+    check(QTest::qWaitFor([&] { return sent.size() == 2 && button("75% Duty")->isEnabled(); }));
+    check(sent.last() == "fixed 75" && presets.request() == "fixed 75");
+    sent.clear();
     check(QFile(dir.filePath("alienfx")).open(QIODevice::WriteOnly));
     view.sample({});
     auto select = [&](QString buttonName, QString item) {

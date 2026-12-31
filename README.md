@@ -16,7 +16,7 @@ An unofficial, native Linux alternative to Alienware Command Center (AWCC) for A
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
-**[Version 0.8.1 release notes](docs/releases/v0.8.1.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
+**[Version 0.8.2 release notes](docs/releases/v0.8.2.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
 
 ## Table of contents
 
@@ -51,7 +51,7 @@ Most core monitoring and cooling functions have been exercised on the developmen
 | --- | --- | --- |
 | Temperature monitoring | Working | CPU package, firmware CPU and case ambient readings, plus available Linux hardware sensors |
 | Fan telemetry | Working | Live RPM, PWM duty, active mode and cooling history for the available channels |
-| Home presets | Working | Adaptive Auto, 50% Duty and Max Speed continue after the window closes |
+| Home presets | Working | Adaptive Auto, 75% Duty and Max Speed continue after the window closes |
 | Manual and fixed control | Working | Separate front and top settings or one linked duty, with firmware handoff |
 | Curve editor | Working | Independent Front and Top nodes and three local preset slots |
 | GPU fan curves | Experimental | One supported NVIDIA card using NVML. Both fans on the test RTX 3060 follow one curve |
@@ -204,14 +204,14 @@ Source builds, unknown installation formats and missing matching assets fall bac
 | Control | Where | Behaviour |
 | --- | --- | --- |
 | Adaptive Auto | Home or Thermals | Adjusts both chassis fans to the selected temperature target and sensor readings |
-| 50% Duty | Home | Requests a fixed 50% on both chassis fans |
+| 75% Duty | Home or Fan presets | Requests a fixed 75% on both chassis fans |
 | Max Speed | Home | Requests 100% on both chassis fans, subject to hardware limits |
 | Manual | Thermals | Choose front intake and top exhaust duties independently |
 | Fixed | Thermals | Link both fans at 45%, 50%, 60%, 75% or 100% |
 | Curve | Thermals | Edit the three rising thresholds for each sensor |
 | Restore Auto | Thermals | Release both chassis channels to firmware |
 
-In **Thermals**, choose a mode, edit its settings and press **Apply**. Manual uses the same five duty choices as Fixed. Home presets submit directly. Allow about seven seconds for verification. Check the active mode, duty and RPM after the change. A 100% request means maximum duty, with each fan reaching its own physical speed. Controller rounding can display a 75% request as 74%.
+In **Thermals**, choose a mode, edit its settings and press **Apply**. Manual uses the same five duty choices as Fixed. Home presets submit directly. Allow about seven seconds for verification. Check the active mode, duty and RPM after the change. A 100% request means maximum duty, with each fan reaching its own physical speed. During software control the dashboard reads the chassis duty directly from the controller when available. A reading of 191 out of 255 rounds to 75%.
 
 ![Thermals showing independent front intake and top exhaust duty controls](docs/screenshots/sensors.png)
 
@@ -311,7 +311,7 @@ cc tests/policy.c -o app/build/policy-test && app/build/policy-test
 cc tests/curve.c -o app/build/curve-test && app/build/curve-test
 ```
 
-The separate [live preset procedure](docs/chassis-control.md#validation) changes real fan speeds and finishes on the default curve. It is excluded from automated tests. Use it only on the verified configuration with the default curve already selected.
+The separate [live preset procedure](docs/chassis-control.md#validation) changes real fan speeds and finishes on Adaptive Auto. It is excluded from automated tests. Use it only on the verified configuration with Adaptive Auto already selected.
 
 ## Roadmap
 

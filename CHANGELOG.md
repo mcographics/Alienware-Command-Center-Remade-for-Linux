@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.8.2 — 2026-12-31
+
+- The Home button and Fan presets menu now request 75% duty for both chassis fans. The Thermals editor still offers 50%.
+- Home and Thermals use the controller's duty readings during software control, so a 75% setting no longer appears as 74% when the controller snapshot is available.
+
 ## v0.8.1 — 2026-12-31
 
 - Adaptive Auto starts from live CPU temperatures and settles at a steady speed for a steady load. It returns to 45% when the system cools.

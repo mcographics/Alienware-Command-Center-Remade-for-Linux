@@ -8,11 +8,11 @@ The three Home presets are ongoing service requests. The service persists the mo
 
 | Home action | Driver mode | Requested duty |
 | --- | --- | --- |
-| Auto Curve | curve | 45% base, then 60%, 75%, 100% |
-| 50% Duty | fixed | 50% on both chassis fans |
+| Adaptive Auto | manual | 45% base, increasing with temperature |
+| 75% Duty | fixed | 75% on both chassis fans |
 | Max Speed | fixed | 100% on both chassis fans |
 
-Thermals also offers Manual for independent front and top duties and Fixed for a linked duty of 45, 50, 60, 75 or 100 percent. Restore Auto releases control to firmware. This is different from Auto Curve. Changes in the editor are applied only when Apply Curve or Home Auto Curve is pressed. The three local preset slots store Front, Top and GPU settings. Loading a slot only updates the editor. Current readings remain visible during confirmation. The app reads actual RPM and PWM from hwmon. Firmware rounds duty to integer percentages, so for example the 75% step can display as 74%.
+Thermals also offers Manual for independent front and top duties and Fixed for a linked duty of 45, 50, 60, 75 or 100 percent. Restore Auto releases control to firmware. Press Apply Curve to activate a curve from the editor. The three local preset slots store Front, Top and GPU settings. Loading a slot only updates the editor. Current readings remain visible during confirmation. The app reads RPM from hwmon. During software control it uses the controller’s duty bytes for the chassis fans, falling back to hwmon when the snapshot is unavailable.
 
 | Duty | CPU firmware temperature | Case ambient temperature |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ The installer runs restorecon on the installed program, policy configuration and
 
 ## Validation
 
-The opt-in hardware check exercises the actual Qt preset buttons and writes live measurements to the Qt log. It changes real chassis speeds and ends on the original default curve. Run it only on a compatible machine with those defaults selected. It is excluded from automatic tests.
+The opt-in hardware check exercises the actual Qt preset buttons and writes live measurements to the Qt log. Start with Adaptive Auto selected. The check requests 75% Duty, then Max Speed, then returns to the original Adaptive Auto target. Run it only on a compatible machine. It is excluded from automatic tests.
 
 ```bash
 cmake --build app/build --target live-presets

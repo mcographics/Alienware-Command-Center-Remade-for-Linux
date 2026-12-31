@@ -421,7 +421,7 @@ void FanPanel::preset(int index)
         return;
     select(index == 0 ? 0 : 2);
     if (index)
-        duty[2]->setCurrentIndex(duty[2]->findData(index == 1 ? 50 : 100));
+        duty[2]->setCurrentIndex(duty[2]->findData(index == 1 ? presetDuty : 100));
     QString config = request();
     if (config.isEmpty()) {
         message = "Invalid threshold spacing. Edit the curve in Thermals.";
@@ -474,7 +474,11 @@ void FanPanel::submit(QString config)
     connect(socket, &QLocalSocket::errorOccurred, this,
             [finish](QLocalSocket::LocalSocketError) { finish({}); });
     QTimer::singleShot(18000, socket, [finish] { finish({}); });
+#ifdef AURORA_TEST_DASHBOARD
+    socket->connectToServer(qEnvironmentVariable("OUTPUT") + "/test.sock");
+#else
     socket->connectToServer("/run/aurora-r6.sock");
+#endif
 }
 
 void FanPanel::receive(QJsonObject result, bool writing)

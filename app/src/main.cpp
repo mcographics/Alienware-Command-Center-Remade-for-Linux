@@ -441,9 +441,8 @@ int main(int argc, char *argv[])
     auto *quick = new QPushButton("Fan presets  ▾");
     QObject::connect(quick, &QPushButton::clicked, fanPanel, [fanPanel] {
         QMenu menu(fanPanel);
-        const QStringList labels{"Adaptive Auto", "50% Duty", "Max Speed"};
-        for (int i = 0; i < 3; i++)
-            menu.addAction(labels[i], fanPanel, [fanPanel, i] { fanPanel->preset(i); });
+        for (int i = 0; i < FanPanel::presetLabels.size(); i++)
+            menu.addAction(FanPanel::presetLabels[i], fanPanel, [fanPanel, i] { fanPanel->preset(i); });
         menu.exec(QCursor::pos());
     });
     historyTitle->addWidget(quick);
@@ -730,17 +729,15 @@ int main(int argc, char *argv[])
 
         for (int i = 0; i < 3; ++i) {
             QString n = QString::number(i + 1);
-            QString speed, pwm;
+            QString speed;
 
-            if (!path.isEmpty()) {
+            if (!path.isEmpty())
                 speed = readValue(path + "/fan" + n + "_input");
-                pwm = readValue(path + "/pwm" + n);
-            }
 
-            bool speedOk, pwmOk;
+            bool speedOk;
             int speedValue = speed.toInt(&speedOk);
-            int pwmValue = pwm.toInt(&pwmOk);
-            int percent = qBound(0, qRound(pwmValue * 100.0 / 255.0), 100);
+            const int percent = home->fanDutyPercent(i);
+            const bool pwmOk = percent >= 0 && percent <= 100;
 
             rpm[i]->setText(speedOk ? QString("%1 RPM").arg(speedValue) : "-- RPM");
 

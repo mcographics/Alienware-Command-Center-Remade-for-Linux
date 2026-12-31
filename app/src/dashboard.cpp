@@ -1,4 +1,5 @@
 #include "dashboard.h"
+#include "fanpanel.h"
 #include <cmath>
 #include <QLocalSocket>
 
@@ -48,7 +49,6 @@ QColor lightFrame(const QString &name, QColor base, int speed, qint64 ms)
 const QStringList ids{"balanced", "performance", "power-saver"};
 const QStringList titles{"Balanced", "Performance", "Power saver"};
 const QStringList modes{"Auto", "Manual", "Fixed", "Curve"};
-const QStringList labels{"Adaptive Auto", "50% Duty", "Max Speed"};
 const QStringList paletteColors{"#214dff", "#00dcff", "#04ef70", "#b0ff00",
                                 "#ffb400", "#ff2848", "#f600ef", "#842bff"};
 const QString cpuPath = "/sys/devices/system/cpu/cpu0/cpufreq/";
@@ -138,7 +138,7 @@ Dashboard::Dashboard(QWidget *parent) : QWidget(parent), art(":/resources/aurora
         profileButtons[i] =
             hit({1143 + i * 166, 212, 159, 91}, titles[i], [this, i] { setProfile(ids[i]); });
         profileButtons[i]->setEnabled(profiles.contains(ids[i]));
-        presetButtons[i] = hit({590 + i * 166, 588, 159, 43}, labels[i], [this, i] {
+        presetButtons[i] = hit({590 + i * 166, 588, 159, 43}, FanPanel::presetLabels[i], [this, i] {
             if (preset)
                 preset(i);
         });
@@ -353,9 +353,16 @@ void Dashboard::sample(const QString &base)
     temp[0].set(package >= 0 ? package : sensor("temp1_input", 1000));
     double ambient = sensor("temp2_input", 1000);
     temp[2].set(ambient > 0 ? ambient : -1);
+    // Firmware truncates duty to whole percentages before hwmon scales it
+    // back to 0–255. Use the controller's original bytes during chassis control.
+    static const QRegularExpression chassisPwm(
+        R"(^80=00 81=e0 82=e0 36=ff 37=([0-9a-f]{2}) 38=([0-9a-f]{2})$)");
+    const auto duties = chassisPwm.match(snap);
     for (int i = 0; i < 3; i++) {
         rpm[i].set(sensor(QString("fan%1_input").arg(i + 1)));
-        pwm[i].set(sensor(QString("pwm%1").arg(i + 1), 2.55));
+        pwm[i].set(connected && i > 0 && duties.hasMatch()
+                       ? duties.captured(i).toInt(nullptr, 16) * 100.0 / 255
+                       : sensor(QString("pwm%1").arg(i + 1), 2.55));
     }
     auto mem = readValue("/proc/meminfo");
     totalRam = number(textField(mem, "MemTotal:\\s*(\\d+)"), 1048576);
@@ -982,10 +989,10 @@ void Dashboard::paintEvent(QPaintEvent *event)
             // Storage cooling can translate a fixed preset into per-fan duties.
             const bool fixedPreset = activeMode == "fixed" || activeMode == "manual";
             bool active = (i == 0 && selected.startsWith("adaptive ") && fixedPreset) ||
-                          (i == 1 && selected == "fixed 50" && fixedPreset) ||
+                          (i == 1 && selected == QString("fixed %1").arg(FanPanel::presetDuty) && fixedPreset) ||
                           (i == 2 && selected == "fixed 100" && fixedPreset);
             box({double(x), 588, 159, 43}, active);
-            text({double(x), 588, 159, 43}, labels[i], 17,
+            text({double(x), 588, 159, 43}, FanPanel::presetLabels[i], 17,
                  presetButtons[i]->isEnabled() ? white : muted, true, true);
         }
         const QStringList fanNames{"CPU cooler", "Front intake", "Top exhaust"};
