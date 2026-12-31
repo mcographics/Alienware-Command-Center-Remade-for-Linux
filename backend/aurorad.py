@@ -84,54 +84,72 @@ def storage_samples(root=Path("/sys/class/nvme")):
     return samples
 
 
+def sensor_level(temp, steps, old, hysteresis):
+    """Raise immediately, release one step at a time after hysteresis."""
+    level = sum(temp >= step for step in steps)
+    if level < old:
+        return old - int(temp <= steps[old-1] - hysteresis)
+    return level
+
+
+def valid_storage_steps(steps):
+    return (isinstance(steps, list) and len(steps) == 7 and
+            all(type(x) is int and 1 <= x <= 70 for x in steps) and
+            sorted(set(steps)) == steps)
+
+
 class StorageCooling:
     """Opt-in, per-slot or aggregate cooling. Never takes ownership from firmware."""
     def __init__(self, config):
         self.temperatures = {}
         self.sources = config.get("fans", ["off", "off"])
         self.steps = config.get("steps", [40, 45, 50, 55, 60, 65, 70])
+        self.automatic_steps = config.get("automatic_steps", {})
         self.hyst = config.get("hysteresis", 2)
         if (not isinstance(self.sources, list) or len(self.sources) != 2 or
                 not all(isinstance(s, str) and s for s in self.sources) or
-                not isinstance(self.steps, list) or len(self.steps) != 7 or
-                not all(type(x) is int and 1 <= x <= 70 for x in self.steps) or
-                sorted(set(self.steps)) != self.steps or
+                not valid_storage_steps(self.steps) or
+                not isinstance(self.automatic_steps, dict) or
+                not all(isinstance(slot, str) and slot and valid_storage_steps(steps)
+                        and steps[4:] == self.steps[4:]
+                        for slot, steps in self.automatic_steps.items()) or
                 type(self.hyst) is not int or not 0 <= self.hyst <= 10):
             raise ValueError("Invalid storage cooling settings")
-        self.previous = [0, 0]
-        self.expected = set()
+        self.levels = {}
         self.deadline = 0
+        self.automatic = None
 
-    def update(self, samples):
-        keys = {(slot, key) for slot, (values, _) in samples.items() for key in values}
-        if not keys or self.expected - keys:
+    def update(self, samples, *, automatic=False):
+        # Each channel releases its own demand. A warm drive must not
+        # inherit the elevated level of a different drive that cooled down.
+        levels = {}
+        for slot, (values, limit) in samples.items():
+            steps = self.automatic_steps.get(slot, self.steps) if automatic else self.steps
+            shift = max(0, steps[-1] - limit)
+            for key, temp in values.items():
+                old = self.levels.get((slot, key), 0)
+                levels[slot, key] = sensor_level(temp + shift, steps, old, self.hyst)
+        if not levels or self.levels.keys() - levels.keys():
             raise OSError("NVMe sensor disappeared")
-        self.expected = keys
+        self.levels = levels
         self.temperatures = {f"NVMe {slot}/{key}": temp for slot, (values, _) in samples.items()
                              for key, temp in values.items()}
+        duties = [25, 25]
         for fan, source in enumerate(self.sources):
             if source == "off":
                 continue
-            readings = []
-            for slot, (values, limit) in samples.items():
-                for key, temp in values.items():
-                    if source in ("max", slot, f"{slot}/{key}"):
-                        readings.append(temp + max(0, self.steps[-1] - limit))
-            if not readings:
+            assigned = [level for (slot, key), level in levels.items()
+                        if source in ("max", slot, f"{slot}/{key}")]
+            if not assigned:
                 raise OSError("Assigned NVMe sensor unavailable")
-            temp = max(readings)
-            level = sum(temp >= step for step in self.steps)
-            old = self.previous[fan]
-            if level >= old:
-                self.previous[fan] = level
-            elif temp <= self.steps[old-1] - self.hyst:
-                self.previous[fan] -= 1
-        return [(25, 30, 40, 50, 65, 80, 90, 100)[i] for i in self.previous]
+            duties[fan] = (25, 30, 40, 50, 65, 80, 90, 100)[max(assigned)]
+        return duties
 
-    def poll(self):
+    def poll(self, *, automatic=False):
         now = time.monotonic()
-        if now >= self.deadline:
-            self.duties = self.update(storage_samples())
+        if now >= self.deadline or self.automatic != automatic:
+            self.duties = self.update(storage_samples(), automatic=automatic)
+            self.automatic = automatic
             self.deadline = now + 2
         return self.duties
 
@@ -199,11 +217,7 @@ class SystemCooling:
         for key, (temp, steps) in samples.items():
             if not 0 < temp <= 150:
                 raise OSError(f"Invalid temperature at {key}")
-            old = self.levels.get(key, 0)
-            level = sum(temp >= step for step in steps)
-            if level < old:
-                level = old - int(temp <= steps[old-1] - self.hysteresis)
-            levels[key] = level
+            levels[key] = sensor_level(temp, steps, self.levels.get(key, 0), self.hysteresis)
         self.levels = levels
         self.temperatures = {k: v[0] for k, v in samples.items()}
         return (45, 60, 75, 100)[max(levels.values())]
@@ -392,38 +406,34 @@ class Controller:
         package, critical, cpu, case = self.hw.thermal()
         margin = 15000 if self.hot else 10000
         self.hot = package >= critical-margin
-        if self.hot:
-            if self.mode.startswith("adaptive "):
-                target = int(self.mode.split()[1])
-                self.adaptive = AdaptiveCooling(target)
-                self.adaptive.index = 4
-                self.adaptive_temperature = max(package, cpu) / 1000
-                self.adaptive_duty = 100
-                self.minimum = [100, 100]
-            return MAX
         if self.mode.startswith("adaptive "):
-            target = int(self.mode.split()[1])
-
             if self.adaptive is None:
-                self.adaptive = AdaptiveCooling(target)
-                self.adaptive.index = 4
+                self.adaptive = AdaptiveCooling(int(self.mode.split()[1]))
+                self.case_level = 0
 
-            temperature = max(package, cpu) / 1000
-            self.adaptive_temperature = temperature
-            duty = self.adaptive.update(temperature)
-            self.adaptive_duty = duty
+            self.adaptive_temperature = max(package, cpu) / 1000
+            self.adaptive_duty = self.adaptive.update(self.adaptive_temperature, emergency=self.hot)
+            if self.hot:
+                self.minimum = [100, 100]
+                return MAX
 
-            storage = self.storage.poll() if self.storage else [45, 45]
+            # Adaptive uses manual commands, so apply the default case
+            # curve here as well as the kernel's independent hard cutoff.
+            self.case_level = sensor_level(case / 1000, (38, 42, 46), self.case_level, 2)
+            case_duty = (45, 60, 75, 100)[self.case_level]
+            storage = self.storage.poll(automatic=True) if self.storage else [45, 45]
             system = self.system.poll() if self.system else 45
 
             self.minimum = [
                 next(level for level in PWM
-                     if level >= max(duty, storage[i], system))
+                     if level >= max(self.adaptive_duty, case_duty, storage[i], system))
                 for i in range(2)
             ]
 
             return f"manual {self.minimum[0]} {self.minimum[1]}"
 
+        if self.hot:
+            return MAX
         if not self.storage and not self.system:
             return self.mode
         gpu = 0
@@ -432,8 +442,9 @@ class Controller:
             if not match:
                 raise OSError("Assigned GPU unavailable")
             gpu = int(match[1])
-        duties = self.storage.poll() if self.storage else [45, 45]
-        if self.system and self.mode.startswith("curve "):
+        curve = self.mode.startswith("curve ")
+        duties = self.storage.poll(automatic=curve) if self.storage else [45, 45]
+        if self.system and curve:
             gpu = max(gpu, self.system.poll())
         self.minimum = [max(d, gpu) for d in duties]
         return raised_mode(self.mode, duties, cpu, case, gpu)
@@ -524,9 +535,9 @@ class Controller:
                 [0, 0] if live == "auto" else [224, 224]):
             raise OSError("Active cooling mode unconfirmed")
         readings = {}
-        if self.system and self.mode.startswith(
-                ("curve ", "adaptive ")) and not self.hot:
-            readings.update(self.system.temperatures)
+        if self.mode.startswith(("curve ", "adaptive ")) and not self.hot:
+            if self.system:
+                readings.update(self.system.temperatures)
             if self.storage:
                 readings.update(self.storage.temperatures)
         return dict(mode=self.mode, effective=self.active, curve=self.curve,

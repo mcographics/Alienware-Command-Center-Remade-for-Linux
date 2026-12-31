@@ -16,6 +16,31 @@ Each entry accepts `off`, `max`, an address like `0000:02:00.0` for the hottest 
 
 Steps in °C correspond to 30, 40, 50, 65, 80, 90 and 100 percent, with 25 below the first step. The daemon shifts the entire curve earlier if a lower positive max or crit requires it. It never shifts later. These are reported limits, without a vendor-specific database. Each two-second sample can increase immediately or drop one step after hysteresis. The driver supports 45/50/60/75/100 in manual modes and 45/60/75/100 on curves. Demands round upward. For curves the daemon lowers only the required CPU and case trip points, preserving higher demands and kernel hysteresis. If both readings are too cold to enforce the floor it requests full cooling. A configured GPU curve contributes its verified target to both fans. An unavailable assigned GPU, missing monitored channel, alarm, invalid reading or failed duty check triggers firmware fallback. Reselect a profile after resolving a fault. Resume invalidates the polling deadline. The daemon rescans for new controllers. Removal of a previously seen sensor requires service restart after inspection.
 
+## Quiet baseline for Adaptive Auto and Curve
+
+The optional `automatic_steps` object assigns a separate set of rising thresholds to a PCI slot in **Adaptive Auto** and **Curve**. Manual, Fixed and unlisted slots continue to use `steps`. Each channel tracks its own cooldown. The highest demand assigned to a fan wins.
+
+This example is specific to the WD_BLACK AN1500 at `0000:02:00.0` on the tested R6. Check the drive, slot and temperature limits before reusing it. The slot assignment persists if you replace the drive.
+
+```json
+{
+  "system": true,
+  "fans": ["max", "max"],
+  "hysteresis": 2,
+  "steps": [40, 45, 50, 60, 65, 66, 67],
+  "automatic_steps": {"0000:02:00.0": [40, 45, 63, 64, 65, 66, 67]}
+}
+```
+
+| Rising drive temperature | Adaptive Auto minimum | Curve minimum |
+|---|---|---|
+| Below 63°C | 45% | 45% |
+| 63°C | 50% | 60% |
+| 64°C | 75% | 75% |
+| 65°C and above | 100% | 100% |
+
+After the drive has raised fan speed, the example lets the fans return to 45% at 61°C or below, once the cooldown steps have cleared and no other sensor requires more airflow. The last three thresholds must match `steps` to preserve the full-speed response. Hardware limits still shift the thresholds earlier. Removing `automatic_steps` and restarting the service restores the shared thresholds.
+
 ## Deployment and rollback
 
 Install the matching services using the [hardware setup procedure](../README.md#3-enable-chassis-control-on-a-matching-r6). Before changing an existing installation, choose Restore Auto and back up the current configuration, mode file and both service scripts. Save the example as /etc/aurora-r6-nvme.json owned by root, mode 0644. Restart aurora-r6.service and reselect Auto Curve. Check the service status, readings and actual fan RPM. To disable optional floors, select Restore Auto, restore your previous JSON or remove the new configuration and restart the service. Never run a second chassis controller.

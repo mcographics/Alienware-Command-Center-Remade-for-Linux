@@ -1,8 +1,35 @@
 import unittest
+from unittest.mock import patch
 from backend.aurorad import StorageCooling, raised_mode, DEFAULT, MAX, storage_samples
 
 
 class StorageTests(unittest.TestCase):
+    def test_automatic_steps_preserve_full_speed_and_limit_shift(self):
+        config = dict(fans=["max", "max"], steps=[40,45,50,60,65,66,67])
+        for invalid in ([], {"slot": [40,45,63,63,65,66,67]},
+                        {"slot": [40,45,63,64,66,67,68]}, {"slot": [63,64]}):
+            with self.assertRaises(ValueError):
+                StorageCooling(dict(config, automatic_steps=invalid))
+        policy = StorageCooling(dict(config, automatic_steps={"slot": [40,45,63,64,65,66,67]}))
+        self.assertEqual(policy.update({"slot": ({"temp1": 60}, 60)}, automatic=True),
+                         [100,100])
+
+    def test_each_drive_releases_its_own_demand(self):
+        policy = StorageCooling(dict(fans=["max", "warm"], steps=[40,45,50,60,65,66,67],
+                                     automatic_steps={"warm": [40,45,63,64,65,66,67]}))
+        for other, expected in [(40,40), (60,65), (58,50), (48,40)]:
+            samples = {"warm": ({"temp1": 62},70), "other": ({"temp1": other},70)}
+            self.assertEqual(policy.update(samples, automatic=True), [expected,40])
+        with self.assertRaises(OSError):
+            policy.update({"warm": ({"temp1": 62},70)}, automatic=True)
+
+    def test_mode_switch_refreshes_cached_demand(self):
+        policy = StorageCooling(dict(fans=["max", "max"], steps=[40,45,50,60,65,66,67],
+                                     automatic_steps={"slot": [40,45,63,64,65,66,67]}))
+        with patch("backend.aurorad.storage_samples", return_value={"slot": ({"temp1": 61},70)}):
+            self.assertEqual(policy.poll(automatic=True), [40,40])
+            self.assertEqual(policy.poll(), [65,65])
+
     def test_curve(self):
         policy = StorageCooling(dict(fans=["max", "slot/temp1"]))
         for t, target in zip([39,40,45,50,55,60,65,70,69,68,45],
@@ -32,7 +59,7 @@ class StorageTests(unittest.TestCase):
 
     def test_failure_returns_to_firmware(self):
         from backend import aurorad
-        from unittest.mock import Mock, patch
+        from unittest.mock import Mock
         import tempfile
         from pathlib import Path
         with tempfile.TemporaryDirectory() as tmp:

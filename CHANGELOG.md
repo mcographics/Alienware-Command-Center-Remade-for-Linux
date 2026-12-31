@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.8.1 — 2026-12-31
+
+- Adaptive Auto starts from live CPU temperatures and settles at a steady speed for a steady load. It returns to 45% when the system cools.
+- Case temperature now contributes to Adaptive Auto alongside CPU, storage and system sensors.
+- Adaptive Auto and Curve support optional per-slot NVMe thresholds. Manual and Fixed retain the shared thresholds.
+- Storage channels now release their cooling demands independently. Full-speed thresholds, firmware recovery and fan checks remain in force.
+
 ## v0.8.0 — 2026-12-26
 
 ### Added

@@ -128,7 +128,7 @@ FanPanel::FanPanel()
     auto *automaticPage = new QWidget;
     auto *autoLayout = new QVBoxLayout(automaticPage);
     autoLayout->addWidget(note(
-        "Adaptive Auto adjusts chassis airflow to maintain your CPU temperature target."));
+        "Adaptive Auto uses a 45% baseline when cool and ramps up as temperatures rise."));
 
     auto *targetRow = new QHBoxLayout;
     targetRow->addWidget(new QLabel("Temperature target"));
@@ -173,7 +173,7 @@ FanPanel::FanPanel()
     autoLayout->addWidget(adaptiveStatus);
 
     autoLayout->addWidget(note(
-        "Storage and system thermal protection take priority. "
+        "Case, storage and system temperatures can raise fan speeds. "
         "CPU cooler remains firmware controlled."));
     autoLayout->addStretch();
 

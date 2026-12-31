@@ -16,7 +16,7 @@ An unofficial, native Linux alternative to Alienware Command Center (AWCC) for A
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
-**[Version 0.7.4 release notes](docs/releases/v0.7.4.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
+**[Version 0.8.1 release notes](docs/releases/v0.8.1.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
 
 ## Table of contents
 
@@ -51,7 +51,7 @@ Most core monitoring and cooling functions have been exercised on the developmen
 | --- | --- | --- |
 | Temperature monitoring | Working | CPU package, firmware CPU and case ambient readings, plus available Linux hardware sensors |
 | Fan telemetry | Working | Live RPM, PWM duty, active mode and cooling history for the available channels |
-| Home presets | Working | Auto Curve, 50% Duty and Max Speed continue after the window closes |
+| Home presets | Working | Adaptive Auto, 50% Duty and Max Speed continue after the window closes |
 | Manual and fixed control | Working | Separate front and top settings or one linked duty, with firmware handoff |
 | Curve editor | Working | Independent Front and Top nodes and three local preset slots |
 | GPU fan curves | Experimental | One supported NVIDIA card using NVML. Both fans on the test RTX 3060 follow one curve |
@@ -199,17 +199,17 @@ Source builds, unknown installation formats and missing matching assets fall bac
 
 ## Fan controls and configuration
 
-**Auto Curve** runs the project’s temperature policy. **Restore Auto** returns both chassis fans to the machine’s firmware. Use Restore Auto whenever you want to stop software control.
+**[Adaptive Auto](#adaptive-auto)** follows a CPU temperature target. **Restore Auto** returns both chassis fans to the machine’s firmware. Use Restore Auto whenever you want to stop software control.
 
 | Control | Where | Behaviour |
 | --- | --- | --- |
-| Auto Curve | Home | Runs the saved CPU and case curves plus any enabled system and NVMe cooling floors |
+| Adaptive Auto | Home or Thermals | Adjusts both chassis fans to the selected temperature target and sensor readings |
 | 50% Duty | Home | Requests a fixed 50% on both chassis fans |
 | Max Speed | Home | Requests 100% on both chassis fans, subject to hardware limits |
 | Manual | Thermals | Choose front intake and top exhaust duties independently |
 | Fixed | Thermals | Link both fans at 45%, 50%, 60%, 75% or 100% |
 | Curve | Thermals | Edit the three rising thresholds for each sensor |
-| Auto / Restore Auto | Thermals | Release both chassis channels to firmware |
+| Restore Auto | Thermals | Release both chassis channels to firmware |
 
 In **Thermals**, choose a mode, edit its settings and press **Apply**. Manual uses the same five duty choices as Fixed. Home presets submit directly. Allow about seven seconds for verification. Check the active mode, duty and RPM after the change. A 100% request means maximum duty, with each fan reaching its own physical speed. Controller rounding can display a 75% request as 74%.
 
@@ -219,7 +219,7 @@ In **Thermals**, choose a mode, edit its settings and press **Apply**. Manual us
 
 In **Thermals → Curve**, choose **Front**, **Top** or **GPU**. Drag a node left to increase cooling earlier or right to delay the step. Use the temperature fields for precise adjustments. Each chassis fan has independent CPU and case thresholds.
 
-Choose **Preset 1**, **2** or **3** and press **Save** to store all curves and the GPU checkbox together. Save overwrites the selected slot. **Load** recalls a draft. **Apply Curve** or the Home **Auto Curve** button activates the current draft. Presets are per desktop user in the Qt settings file `AuroraR6/FanCurves.conf` under your config directory.
+Choose **Preset 1**, **2** or **3** and press **Save** to store all curves and the GPU checkbox together. Save overwrites the selected slot. **Load** recalls a draft. **Apply Curve** activates the current draft. Presets are per desktop user in the Qt settings file `AuroraR6/FanCurves.conf` under your config directory.
 
 **GPU control is optional.** Check **Use GPU curve** to include the NVIDIA fans when applying a curve. The default GPU thresholds are 55, 65 and 75°C. The allowed range is 40–75°C with at least 2°C spacing. Uncheck it and apply again, or switch to a different operating mode, to return the GPU to firmware. The editor displays the confirmed target. Actual fan speed can lag the target. Monitor GPU temperature and rotation when testing.
 
@@ -301,7 +301,7 @@ systemctl stop aurora-r6-driver.service
 Run the following checks from the repository root. They exercise policy logic, backend failure handling, isolated shell fixtures and the Qt dashboard without requesting live fan changes.
 
 ```bash
-python3 -B -m unittest discover -s tests -p test_backend.py
+python3 -B -m unittest discover -s tests -p 'test*.py'
 bash tests/monitor.sh
 bash tests/boost.sh
 cmake -S app -B app/build -DAURORA_UI_TESTS=ON
@@ -353,25 +353,21 @@ Changing cooling behaviour can cause overheating, instability or hardware damage
 
 <!-- ADAPTIVE-AUTO-START -->
 
-## Adaptive Auto — v0.8.0
+## Adaptive Auto
 
-Temperature-targeted chassis cooling with real-time thermal monitoring.
+Choose a CPU target from 38–60°C in **Thermals → Auto**. The presets are 38°C, 45°C and 50°C. The service uses the hotter of the CPU package and firmware CPU readings to set the initial demand. The driver still enforces its five-second spin-up when taking over from firmware.
 
-| Feature | Specification |
-|---|---|
-| Temperature presets | 38°C, 45°C, 50°C |
-| Custom temperature target | 38–60°C |
-| Supported chassis fan duty | 45%, 50%, 60%, 75%, 100% |
-| Cooling reduction interval | 10 seconds per level |
-| Emergency cooling demand | 100% |
-| NVMe thermal protection | Enabled when configured |
-| Firmware Auto recovery | Supported |
+| Rising CPU temperature | Example at a 45°C target | Chassis fan demand |
+|---|---|---|
+| Below target | Below 45°C | 45% |
+| At target | 45°C | 50% |
+| 3°C above target | 48°C | 60% |
+| 7°C above target | 52°C | 75% |
+| 12°C above target or 68°C, whichever comes first | 57°C | 100% immediately |
 
-Adaptive Auto adjusts chassis cooling demand according to CPU
-temperature while retaining independent system thermal protection.
+Normal increases move up one level per second. A steady temperature settles at its corresponding level. To step down, the CPU must cool at least 2°C below the current level’s threshold. When demand falls by two or more levels, the fans step down every second. The final step takes three seconds of sustained cooling.
 
-Actual fan speeds may exceed CPU cooling demand when other
-components require additional cooling.
+Case temperatures of 38°C, 42°C and 46°C require at least 60%, 75% and 100% respectively. Configured [NVMe and system cooling](docs/nvme.md) can also raise either fan immediately. **Thermals** shows CPU demand and actual fan duty separately. Hover over the live status for monitored temperatures. The lowest supported chassis setting is 45%. The CPU cooler stays under firmware control.
 
 ### Downloads
 
@@ -383,8 +379,9 @@ requires the compatible kernel module and installed cooling backend.
 
 ### Validation
 
-The v0.8.0 development build passed 34 Python regression tests
-and three Qt regression tests. Physical Adaptive Auto hardware
-validation remains pending.
+The [automated tests](#testing) cover temperature ramps, steady readings,
+emergency recovery, spin-up and sensor minimums. They use simulated fan
+commands. Check CPU demand, actual duty and both fan RPM readings in
+**Thermals** when enabling Adaptive Auto on hardware.
 
 <!-- ADAPTIVE-AUTO-END -->
