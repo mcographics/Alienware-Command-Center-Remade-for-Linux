@@ -16,7 +16,7 @@ An unofficial, native Linux alternative to Alienware Command Center (AWCC) for A
 
 ![Home dashboard showing CPU, GPU and case temperatures, fan speeds and cooling presets](docs/screenshots/dashboard.png)
 
-**[Version 0.8.2 release notes](docs/releases/v0.8.2.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
+**[Version 0.8.3 release notes](docs/releases/v0.8.3.md)** · [Download packages](https://github.com/mcographics/Alienware-Command-Center-Remade-for-Linux/releases/latest) · [Update an existing installation](#dashboard-updates)
 
 ## Table of contents
 
@@ -98,6 +98,8 @@ If the identifiers differ, skip the driver and service installation. You can sti
 | Driver | Matching development tree for the running Linux kernel, WMI and hwmon support, `kmod` |
 | Cooling service | Python 3.10+, systemd with `systemd-sysusers`, Polkit with `pkexec` and a desktop authentication agent |
 | Optional integrations | `nvidia-smi` and `powerprofilesctl` |
+
+After setup, the dashboard checks for the Aurora hwmon device every two seconds. If it is missing, the desktop user who installed the service gets one automatic restart attempt per outage. Polkit may ask for authentication. If recovery fails, check `journalctl -u aurora-r6-driver.service -u aurora-r6.service` and reopen the dashboard to retry.
 
 Install these dependencies through your distribution. Package names vary. The project builds from source and uses Linux interfaces directly. No Windows driver bundle, firmware dump or Windows compatibility layer is required.
 

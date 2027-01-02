@@ -47,6 +47,8 @@ class Dashboard final : public QWidget
     QString model, cpuName, gpuName, bios, cpuLoad, gpuLoad, profile, driver, mode;
     QStringList profiles;
     bool connected = false;
+    bool recoveryAttempted = false;
+    QPointer<QProcess> recoveryJob;
     QPixmap art, icons;
     QPixmap r6Views{":/resources/aurora-r6.png"};
     QStackedWidget *pages = nullptr;

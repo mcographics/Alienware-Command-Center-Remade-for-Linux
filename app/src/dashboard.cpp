@@ -1,4 +1,5 @@
 #include "dashboard.h"
+#include <unistd.h>
 #include "fanpanel.h"
 #include <cmath>
 #include <QLocalSocket>
@@ -307,6 +308,22 @@ void Dashboard::sample(const QString &base)
 {
     update();
     connected = !base.isEmpty();
+    if (connected && !recoveryJob)
+        recoveryAttempted = false;
+    if (!connected && !recoveryAttempted && !recoveryJob &&
+        !QCoreApplication::arguments().contains("--snapshot") &&
+        readValue("/etc/aurora-r6.uid") == QString::number(getuid())) {
+        recoveryAttempted = true;
+        recoveryJob = new QProcess(this);
+#ifdef AURORA_TEST_DASHBOARD
+        const QString systemctl = qEnvironmentVariable("OUTPUT") + "/systemctl";
+#else
+        const QString systemctl = "/usr/bin/systemctl";
+#endif
+        // The oneshot unit can still be active after the module disappears.
+        command(recoveryJob, systemctl,
+                {"restart", "aurora-r6-driver.service", "aurora-r6.service"}, [](QString) {});
+    }
     driver = readValue("/sys/module/aurora_r6_hwmon/version");
     auto ctrl = controller();
     applyLight->setEnabled(!ctrl.isEmpty() && QFileInfo::exists(ctrl + "/alienfx"));
@@ -723,7 +740,7 @@ void Dashboard::paintEvent(QPaintEvent *event)
         p.setBrush(state);
         p.setPen(Qt::NoPen);
         p.drawEllipse(QPoint(1377, 34), 5, 5);
-        text({1393, 11, 197, 44}, connected ? "Driver connected" : "Driver offline", 18, ice);
+        text({1393, 11, 197, 44}, connected ? "Driver connected" : recoveryJob ? "Starting driver" : "Driver offline", 18, ice);
         icon(1467, 13, 33, 33, 1602, 17);
         p.setBrush(QColor("#07202e"));
         p.setPen(QPen(QColor("#205069"), 1));

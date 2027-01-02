@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.3 — 2027-01-02
+
+- The dashboard now detects a missing Aurora R6 hardware monitor and requests a restart of the installed driver and cooling service once per outage. It displays **Starting driver** while the request is in progress.
+
 ## v0.8.2 — 2026-12-31
 
 - The Home button and Fan presets menu now request 75% duty for both chassis fans. The Thermals editor still offers 50%.

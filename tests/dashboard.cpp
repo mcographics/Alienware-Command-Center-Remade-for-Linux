@@ -4,6 +4,7 @@
 #include "../app/src/fanpanel.h"
 #include <QtTest/QTest>
 #include <cassert>
+#include <unistd.h>
 #include <QLocalServer>
 #include <QLocalSocket>
 
@@ -31,6 +32,8 @@ int main(int argc, char **argv)
     qputenv("OUTPUT", dir.path().toUtf8());
     stub("powerprofilesctl",
          R"(if [ "$1" = "get" ]; then echo balanced; else echo "$@" > "$OUTPUT/profile"; fi)");
+    stub("systemctl", R"(echo "$@" >> "$OUTPUT/recovery")");
+    readings["/etc/aurora-r6.uid"] = QString::number(getuid());
     Dashboard view;
     view.resize(1350, 765);
     int page = -1;
@@ -49,6 +52,12 @@ int main(int argc, char **argv)
         if (!ok)
             qFatal("Dashboard check failed");
     };
+    view.sample({});
+    QTest::qWait(100);
+    QFile recovery(dir.filePath("recovery"));
+    check(recovery.open(QIODevice::ReadOnly));
+    const QByteArray restart = "restart aurora-r6-driver.service aurora-r6.service\n";
+    check(recovery.readAll() == restart);
     bool settingsOpened = false;
     view.openSettings = [&] { settingsOpened = true; };
     click("Settings");
@@ -65,6 +74,11 @@ int main(int argc, char **argv)
     readings[dir.filePath("cooling_snapshot")] = "80=00 81=00 82=00 36=ff 37=bf 38=73";
     view.sample(chip);
     check(view.fanDutyPercent(1) == 74 && view.fanDutyPercent(2) == 74);
+    QTest::qWait(100);
+    check(recovery.readAll().isEmpty());
+    view.sample({});
+    QTest::qWait(100);
+    check(recovery.readAll() == restart);
     readings.clear();
     view.sample({});
     check(view.fanDutyPercent(1) == -1);
